@@ -61,6 +61,7 @@ export function WatchControls({ movie }: { movie: MovieDetail }) {
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["movie", movie.id] });
     qc.invalidateQueries({ queryKey: ["movies"] });
+    qc.invalidateQueries({ queryKey: ["history"] });
     qc.invalidateQueries({ queryKey: ["movie-facets"] });
   };
 

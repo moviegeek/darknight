@@ -46,6 +46,13 @@ Single binary, single database file, no external services.
   un-watches one or touches progress/rating. Movies are matched by TMDB id,
   then IMDb id; films watched on Trakt but absent from the library are
   reported as unmatched and skipped.
+- **Watch history (观看历史)** - every film you've watched, in the library or
+  not, as a poster grid: local plays merged with the full Trakt watched list
+  (mirrored on each sync, with TMDB posters fetched in the background for
+  films you don't own). Sorted by last watch time by default (grouped by
+  month), or by title / year / rating / runtime / play count. Films in the
+  library show in full colour with an "在库" badge; the rest are dimmed in a
+  dashed outline marked "未收藏" and link out to Trakt.
 
 ## Architecture
 
@@ -170,6 +177,23 @@ darknight reprobe           # re-probe file releases whose cached ffprobe JSON
                             # (--library ID narrows to one library; --limit N
                             #  processes at most N files for incremental batching)
 ```
+
+### Importing a Trakt export
+
+When the Trakt API isn't available (e.g. no VIP), load the account export
+from trakt.tv/settings/data instead - the zip, or its unpacked folder:
+
+```bash
+darknight trakt-import --dry-run refs/trakt-export.zip   # counts only
+darknight trakt-import refs/trakt-export.zip
+```
+
+Every watched film (`watched-movies-*.json`) fills the 观看历史 page, owned or
+not; every viewing (`watched-history-*.json`) of a film in the library becomes
+a dated play on its detail page and marks it watched. Plays already logged by
+hand within 12h are not duplicated. Re-importing a newer export replaces what
+the previous import wrote. TMDB posters for films not in the library are then
+fetched (`--no-enrich` skips this; the server resumes it on start).
 
 ### Bilingual title display
 

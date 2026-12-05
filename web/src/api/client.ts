@@ -20,6 +20,8 @@ import type {
   SqlResult,
   TableInfo,
   CandidatesResponse,
+  HistoryQuery,
+  HistoryResponse,
   WatchPlay,
 } from "./types";
 
@@ -98,6 +100,18 @@ export const listGenres = () => http<Genre[]>(`/api/genres`);
 export const listCountries = () => http<CountryCount[]>(`/api/countries`);
 export const tmdbImage = (path: string, size = "w500") =>
   path ? `https://image.tmdb.org/t/p/${size}${path}` : "";
+
+// ----- watch history -----
+export const listHistory = (q: HistoryQuery) => {
+  const sp = new URLSearchParams({ sort: q.sort, scope: q.scope });
+  if (q.desc) sp.set("desc", "1");
+  if (q.q?.trim()) sp.set("q", q.q.trim());
+  if (q.country) sp.set("country", q.country);
+  if (q.runtime_bucket) sp.set("runtime_bucket", q.runtime_bucket);
+  if (q.watch_year) sp.set("watch_year", String(q.watch_year));
+  if (q.rewatched) sp.set("rewatched", "1");
+  return http<HistoryResponse>(`/api/history?${sp}`);
+};
 
 // ----- collections -----
 // minMovies filters the list by local movie count: 2 (default) hides

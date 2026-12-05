@@ -63,6 +63,7 @@ export default function TraktSyncCard() {
       invalidate();
       // watched badges / filters changed
       qc.invalidateQueries({ queryKey: ["movies"] });
+      qc.invalidateQueries({ queryKey: ["history"] });
     },
   });
   const disconnectMut = useMutation({

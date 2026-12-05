@@ -8,6 +8,7 @@
 //	darknight reprobe   re-probe files to backfill the cached ffprobe JSON
 //	darknight rematch   re-run scored TMDB matching for unmatched movies
 //	darknight rescan    rescan libraries, same as the web UI scan button
+//	darknight trakt-import <export.zip>  load a trakt.tv export as watch history
 //
 // Run with no subcommand (or an unknown one) to start the server as usual.
 package main
@@ -56,6 +57,8 @@ func main() {
 			os.Exit(runRematch(ctx, os.Args[2:]))
 		case "rescan":
 			os.Exit(runRescan(ctx, os.Args[2:]))
+		case "trakt-import":
+			os.Exit(runTraktImport(ctx, os.Args[2:]))
 		}
 	}
 
@@ -72,6 +75,14 @@ func main() {
 	// Trakt watch-status sync: enabled only when app credentials are set.
 	traktSync := traktsync.New(rt.st,
 		trakt.New(rt.cfg.TraktClientID, rt.cfg.TraktClientSecret, rt.cfg.TraktRedirectURI), rt.log)
+	if rt.enricher.Enabled() {
+		// TMDB posters/titles for watched films not in the library (history
+		// page). Only with a key: an offline lookup would mark the rows done
+		// with empty metadata. Resumed on start regardless of Trakt API
+		// credentials - the rows may come from `trakt-import` of an export.
+		traktSync.Meta = rt.enricher
+		traktSync.StartHistoryEnrich()
+	}
 	if traktSync.Enabled() {
 		apih.TraktSync = traktSync
 		rt.log.Info("trakt watch-status sync enabled")

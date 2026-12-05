@@ -84,6 +84,8 @@ func (a *API) Router() http.Handler {
 	r.Post("/movies/{id}/files/{fid}/subtitles", a.uploadSubtitles)
 	r.Post("/matches/rematch", a.rematchAll)
 
+	r.Get("/history", a.listHistory)
+
 	r.Get("/countries", a.listCountries)
 	r.Get("/genres", a.listGenres)
 	r.Get("/collections", a.listCollections)

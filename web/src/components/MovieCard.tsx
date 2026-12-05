@@ -13,7 +13,7 @@ import { tmdbImage } from "../api/client";
 
 // Country flag(s) for a movie card: the main (first) country as a flag emoji,
 // plus a "..." toggle that reveals the rest when there's more than one.
-function CountryBadge({ movie }: { movie: Pick<MovieListItem, "country" | "countries"> }) {
+export function CountryBadge({ movie }: { movie: Pick<MovieListItem, "country" | "countries"> }) {
   const codes = movieCountryCodes(movie);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);

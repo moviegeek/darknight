@@ -363,3 +363,66 @@ export interface SubtitleUploadResult {
   lang: string;
   size: number;
 }
+
+// ----- watch history (观看历史) -----
+
+// One watched film on the history page. movie_id 0 = not in the local index
+// at all (known only from Trakt); in_library = at least one file on disk.
+export interface HistoryItem {
+  key: string;
+  movie_id: number;
+  in_library: boolean;
+  trakt_id: number;
+  trakt_slug: string;
+  tmdb_id: number;
+  imdb_id: string;
+  title: string;
+  original_title: string;
+  title_en: string;
+  title_zh: string;
+  original_language: string;
+  year: number;
+  runtime: number;
+  poster_path: string;
+  vote_average: number;
+  country: string;
+  countries: string;
+  last_watched_at: number; // unix seconds, 0 = unknown
+  plays: number;
+  file_count: number;
+  best_resolution: string;
+  best_hdr: string;
+  dolby_vision: boolean;
+  has_chi_subtitle: boolean;
+}
+
+export type HistorySort = "last_watched" | "title" | "year" | "vote_average" | "runtime" | "plays";
+export type HistoryScope = "all" | "library" | "missing";
+
+export interface HistoryQuery {
+  sort: HistorySort;
+  desc: boolean;
+  scope: HistoryScope;
+  q?: string;
+  country?: string; // comma-separated ISO codes, any-of
+  runtime_bucket?: string; // "0-1" | "1-2" | "2-3" | "3-inf"
+  watch_year?: number;
+  rewatched?: boolean;
+}
+
+// Per-chip counts: how many films a chip would show given the other filters.
+export interface HistoryFacets {
+  scope: Record<HistoryScope, number>;
+  country: Record<string, number>;
+  runtime: Record<string, number>;
+  watch_year: Record<string, number>;
+  rewatched: number;
+}
+
+export interface HistoryResponse {
+  items: HistoryItem[];
+  total: number;
+  facets: HistoryFacets;
+  countries: CountryCount[]; // unfiltered, most films first
+  watch_years: Array<{ year: number; count: number }>; // unfiltered, newest first
+}

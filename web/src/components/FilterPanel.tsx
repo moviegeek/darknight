@@ -11,7 +11,7 @@ const HDRS = ["HDR10", "HDR10+", "DV"];
 // Countries get their own chip once the library has at least this many
 // movies from them; the rest fold into a single "其他" chip so the panel
 // doesn't grow a chip for every one-off country.
-const MIN_COUNTRY_CHIP_COUNT = 10;
+export const MIN_COUNTRY_CHIP_COUNT = 10;
 const SUBTITLE_LANGS: Array<{ value: string; label: string }> = [
   { value: "chi", label: "中文" },
   { value: "eng", label: "英文" },
@@ -353,7 +353,7 @@ export function FilterPanel({
   );
 }
 
-function FilterGroup({
+export function FilterGroup({
   label,
   action,
   children,
@@ -376,7 +376,7 @@ function FilterGroup({
 // RuntimeHistogram: clickable horizontal bar chart. Axis points are
 // 0 · 1 · 2 · 3 · ∞ (hours); each bar between two points is a selectable
 // runtime band whose height mirrors the facet count for that band.
-function RuntimeHistogram({
+export function RuntimeHistogram({
   selected,
   counts,
   onSelect,
@@ -446,7 +446,7 @@ function RuntimeHistogram({
   );
 }
 
-function Chip({
+export function Chip({
   active,
   onClick,
   children,

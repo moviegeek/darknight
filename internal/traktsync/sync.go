@@ -3,8 +3,11 @@
 // The sync is one-way (Trakt -> watch_status) and additive: a Trakt entry can
 // mark a local movie watched and advance its last_played_at, but never
 // un-watches a movie and never touches progress or rating. Movies watched on
-// Trakt but absent from the library are counted as unmatched and ignored -
-// this is a library manager, not a Trakt mirror.
+// Trakt but absent from the library are counted as unmatched by that import.
+// The full watched list is also mirrored into the trakt_watched table for the
+// history page, which shows every watched film, in the library or not; a
+// background pass then fetches TMDB posters and titles for entries the
+// library doesn't have.
 //
 // Matching is id-exact: tmdb_id first, then imdb_id. The OAuth device flow
 // runs between BeginConnect and PollConnect; its single-use device code lives
@@ -19,6 +22,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/moviegeek/darknight/internal/store"
@@ -43,12 +47,23 @@ type Syncer struct {
 	Store  *store.Store
 	Client *trakt.Client
 	Logger *slog.Logger
+	// Meta, when set, looks up TMDB metadata for watched entries that are
+	// not in the library (history page posters/titles). Nil = skip.
+	Meta MetaLookup
+
+	enriching atomic.Bool // a background metadata pass is running
 
 	// pending is the in-flight device-flow authorization between
 	// BeginConnect and a successful PollConnect. Device codes are single-use
 	// and short-lived, so memory is the right scope.
 	mu      sync.Mutex
 	pending *pendingConnect
+}
+
+// MetaLookup resolves display metadata for a Trakt entry not in the library.
+// (nil, nil) means "no match" and is recorded so the entry isn't retried.
+type MetaLookup interface {
+	LookupTraktMeta(ctx context.Context, tmdbID int64, imdbID, title string, year int) (*store.TraktWatchedMeta, error)
 }
 
 type pendingConnect struct {
@@ -218,6 +233,24 @@ func (s *Syncer) Sync(ctx context.Context) (*Result, error) {
 	}
 	res.Total = len(watched)
 
+	mirror := make([]store.TraktWatched, 0, len(watched))
+	for i := range watched {
+		w := &watched[i]
+		mirror = append(mirror, store.TraktWatched{
+			TraktID:       w.Movie.IDs.Trakt,
+			TMDBID:        w.Movie.IDs.TMDB,
+			IMDBID:        w.Movie.IDs.IMDB,
+			Slug:          w.Movie.IDs.Slug,
+			Title:         w.Movie.Title,
+			Year:          w.Movie.Year,
+			Plays:         w.Plays,
+			LastWatchedAt: w.LastWatchedUnix(),
+		})
+	}
+	if err := s.Store.ReplaceTraktWatched(ctx, mirror); err != nil {
+		return nil, err
+	}
+
 	byTMDB, byIMDB, err := s.Store.MovieIDByExternalID(ctx)
 	if err != nil {
 		return nil, err
@@ -261,11 +294,65 @@ func (s *Syncer) Sync(ctx context.Context) (*Result, error) {
 		return nil, err
 	}
 
+	s.StartHistoryEnrich()
+
 	s.Logger.Info("trakt sync done",
 		"total", res.Total, "matched", res.Matched,
 		"newly_watched", res.NewlyWatched, "timestamp_advanced", res.TimestampAdvanced,
 		"already_watched", res.AlreadyWatched, "unmatched", res.Unmatched)
 	return res, nil
+}
+
+// StartHistoryEnrich launches a background pass that fetches TMDB metadata
+// for mirrored watched entries the library doesn't have. A no-op when no
+// MetaLookup is configured or a pass is already running.
+func (s *Syncer) StartHistoryEnrich() {
+	if s.Meta == nil || !s.enriching.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		defer s.enriching.Store(false)
+		n, err := s.EnrichHistory(context.Background())
+		if err != nil {
+			s.Logger.Warn("trakt history enrich", "done", n, "err", err)
+			return
+		}
+		if n > 0 {
+			s.Logger.Info("trakt history enrich done", "looked_up", n)
+		}
+	}()
+}
+
+// EnrichHistory looks up TMDB metadata for every mirrored watched entry that
+// has no local match and no lookup yet. Returns how many were looked up. A
+// failed lookup is logged and left for the next pass.
+func (s *Syncer) EnrichHistory(ctx context.Context) (int, error) {
+	if s.Meta == nil {
+		return 0, nil
+	}
+	rows, err := s.Store.ListTraktWatchedToEnrich(ctx, 0)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, w := range rows {
+		if err := ctx.Err(); err != nil {
+			return n, err
+		}
+		meta, err := s.Meta.LookupTraktMeta(ctx, w.TMDBID, w.IMDBID, w.Title, w.Year)
+		if err != nil {
+			s.Logger.Warn("trakt history lookup", "title", w.Title, "tmdb_id", w.TMDBID, "err", err)
+			continue
+		}
+		if meta == nil {
+			meta = &store.TraktWatchedMeta{}
+		}
+		if err := s.Store.SaveTraktWatchedMeta(ctx, w.TraktID, *meta); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
 }
 
 // matchMovie resolves a Trakt watched entry to a local movie id: tmdb_id
