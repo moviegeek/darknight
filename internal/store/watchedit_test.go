@@ -234,3 +234,69 @@ func TestAddWatchKeepsStatusOnlyViewing(t *testing.T) {
 		t.Fatalf("plays = %+v", plays)
 	}
 }
+
+// Viewings of films outside the library: one Trakt knows, and one it doesn't
+// until a later import lists it.
+func TestAddWatchForFilmsOutsideLibrary(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	old := local(2011, 12, 7, 11)
+	known := store.TraktWatched{TraktID: 515, TMDBID: 639, Title: "When Harry Met Sally...", Plays: 1, LastWatchedAt: old}
+	if err := s.ReplaceTraktWatched(ctx, []store.TraktWatched{known}); err != nil {
+		t.Fatal(err)
+	}
+	cinema := store.WatchInput{WatchedAt: local(2026, 10, 31, 10), HasTime: true, Location: "theater", Theater: "Rex"}
+
+	film, err := s.WatchedFilmByTMDB(ctx, 639, "ignored", 0)
+	if err != nil || film.TraktID != 515 {
+		t.Fatalf("known film = %+v err=%v", film, err)
+	}
+	if _, err := s.AddFilmWatch(ctx, film, cinema); err != nil {
+		t.Fatal(err)
+	}
+	newFilm, err := s.WatchedFilmByTMDB(ctx, 14784, "The Fall", 2006)
+	if err != nil || newFilm.TraktID != -14784 {
+		t.Fatalf("new film = %+v err=%v", newFilm, err)
+	}
+	if again, _ := s.WatchedFilmByTMDB(ctx, 14784, "The Fall", 2006); again != newFilm {
+		t.Fatalf("second lookup = %+v", again)
+	}
+	if _, err := s.AddFilmWatch(ctx, newFilm, cinema); err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(when string, wantFall int64) {
+		t.Helper()
+		hist, err := s.ListHistory(ctx)
+		if err != nil || len(hist) != 2 {
+			t.Fatalf("%s: %+v err=%v", when, hist, err)
+		}
+		for _, e := range hist {
+			switch e.Trakt.TMDBID {
+			case 639:
+				if e.Plays != 2 || e.Latest.Theater != "Rex" {
+					t.Errorf("%s: harry %+v", when, e)
+				}
+			case 14784:
+				if e.Trakt.TraktID != wantFall || e.Plays != 1 || e.Latest.Theater != "Rex" {
+					t.Errorf("%s: fall %+v", when, e)
+				}
+			}
+		}
+	}
+	check("added", -14784)
+	if todo, _ := s.ListTraktWatchedToEnrich(ctx, 0); len(todo) != 2 {
+		t.Fatalf("local row not queued for TMDB lookup: %+v", todo)
+	}
+
+	// an import that doesn't list The Fall keeps it; one that does takes over
+	if err := s.ReplaceTraktWatched(ctx, []store.TraktWatched{known}); err != nil {
+		t.Fatal(err)
+	}
+	check("import without it", -14784)
+	fall := store.TraktWatched{TraktID: 7000, TMDBID: 14784, Title: "The Fall", Plays: 1, LastWatchedAt: local(2026, 10, 31, 13)}
+	if err := s.ReplaceTraktWatched(ctx, []store.TraktWatched{known, fall}); err != nil {
+		t.Fatal(err)
+	}
+	check("import with it", 7000)
+}

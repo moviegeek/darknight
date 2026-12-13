@@ -167,7 +167,9 @@ POST   /movies/{id}/watches        {precision, watched_at, has_time, period, loc
 PUT    /movies/{id}/watches/{wid}  # same body; wid 0 = a Trakt mark without a record yet
 DELETE /movies/{id}/watches/{wid}  # wid "latest" = the latest viewing
 GET    /history?sort=&desc=&q=&scope=&country=&runtime_bucket=&watch_year=&rewatched=
-PUT    /history/trakt/{traktId}/watches/{wid}  # edit a film that is not in the library
+POST   /history/trakt/{traktId}/watches       # add a viewing of a film that is not in the library
+PUT    /history/trakt/{traktId}/watches/{wid}  # edit one
+POST   /history/watches            # add a viewing by {tmdb_id, title, year, ...}, any film
 GET    /theaters                   # theater names used so far
 
 POST   /trakt/connect              # start OAuth device flow -> {user_code, verification_url}

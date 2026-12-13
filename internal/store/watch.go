@@ -129,6 +129,63 @@ func (s *Store) AddWatch(ctx context.Context, movieID int64, in WatchInput) (*mo
 	return &p, tx.Commit()
 }
 
+// AddFilmWatch records a manual viewing of any watched film: AddWatch for a
+// local movie, otherwise a record on the film's trakt_watched row.
+func (s *Store) AddFilmWatch(ctx context.Context, film WatchedFilm, in WatchInput) (*model.WatchPlay, error) {
+	if film.MovieID != 0 {
+		return s.AddWatch(ctx, film.MovieID, in)
+	}
+	if err := in.normalize(); err != nil {
+		return nil, err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var n int
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM trakt_watched WHERE trakt_id = ?`, film.TraktID).Scan(&n); err != nil {
+		return nil, err
+	}
+	if n == 0 {
+		return nil, ErrNotFound
+	}
+	p := model.WatchPlay{TraktID: film.TraktID, Source: "manual", CreatedAt: time.Now().Unix()}
+	applyInput(&p, in)
+	if err := insertPlay(ctx, tx, &p); err != nil {
+		return nil, err
+	}
+	return &p, tx.Commit()
+}
+
+// WatchedFilmByTMDB finds the film with a TMDB id among local movies and the
+// Trakt mirror. A film in neither gets a local-only trakt_watched row, keyed
+// by the negative TMDB id, so viewings never logged on Trakt can be recorded
+// too. Its metadata is filled by the usual background TMDB lookup, and the
+// row gives way to Trakt's own once Trakt lists the film (ReplaceTraktWatched).
+func (s *Store) WatchedFilmByTMDB(ctx context.Context, tmdbID int64, title string, year int) (WatchedFilm, error) {
+	if tmdbID <= 0 {
+		return WatchedFilm{}, fmt.Errorf("%w: tmdb id required", ErrInvalidWatch)
+	}
+	var film WatchedFilm
+	err := s.DB.QueryRowContext(ctx, `SELECT id FROM movies WHERE tmdb_id = ?`, tmdbID).Scan(&film.MovieID)
+	if err == nil || err != sql.ErrNoRows {
+		return film, err
+	}
+	err = s.DB.QueryRowContext(ctx, `
+		SELECT trakt_id FROM trakt_watched WHERE tmdb_id = ? ORDER BY trakt_id DESC LIMIT 1`, tmdbID).
+		Scan(&film.TraktID)
+	if err == nil || err != sql.ErrNoRows {
+		return film, err
+	}
+	film.TraktID = -tmdbID
+	_, err = s.DB.ExecContext(ctx, `
+		INSERT INTO trakt_watched (trakt_id, tmdb_id, title, year) VALUES (?, ?, ?, ?)`,
+		film.TraktID, tmdbID, title, year)
+	return film, err
+}
+
 // WatchedFilm names the film a watch record belongs to: a local movie, or
 // (MovieID 0) a film known only from the Trakt mirror.
 type WatchedFilm struct {

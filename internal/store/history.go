@@ -97,6 +97,25 @@ func (s *Store) ReplaceTraktWatched(ctx context.Context, rows []TraktWatched) er
 		if w.TraktID == 0 {
 			continue
 		}
+		// Trakt now lists a film recorded locally (WatchedFilmByTMDB): its
+		// records move to Trakt's row and the local row goes.
+		if w.TMDBID != 0 {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE watch_history SET trakt_id = ?
+				WHERE trakt_id IN (SELECT trakt_id FROM trakt_watched WHERE trakt_id < 0 AND tmdb_id = ?)`,
+				w.TraktID, w.TMDBID); err != nil {
+				return fmt.Errorf("move local records to trakt %d: %w", w.TraktID, err)
+			}
+			if _, err := tx.ExecContext(ctx,
+				`DELETE FROM trakt_watched WHERE trakt_id < 0 AND tmdb_id = ?`, w.TMDBID); err != nil {
+				return err
+			}
+			for id := range existing {
+				if id < 0 && id == -w.TMDBID {
+					delete(existing, id)
+				}
+			}
+		}
 		if _, err := up.ExecContext(ctx, w.TraktID, w.TMDBID, w.IMDBID, w.Slug,
 			w.Title, w.Year, w.Plays, w.LastWatchedAt); err != nil {
 			return fmt.Errorf("upsert trakt_watched %d: %w", w.TraktID, err)
@@ -298,6 +317,18 @@ func (s *Store) ListHistory(ctx context.Context) ([]HistoryEntry, error) {
 			own := traktPlays[tw.TraktID]
 			e := newHistoryEntry(own, undetailedPlay(tw.LastWatchedAt, "trakt"))
 			e.mergeTrakt(tw, own)
+			// Edited records stand for Trakt's plays; manual ones add to them,
+			// unless one is the viewing Trakt last logged.
+			added := 0
+			for i := range own {
+				if own[i].Source == "manual" && !sameViewing(&own[i], tw.LastWatchedAt) {
+					added++
+				}
+			}
+			e.Plays = max(tw.Plays, len(own)-added) + added
+			if e.Plays == 0 {
+				e.Plays = 1 // a local-only row before its first record
+			}
 			standalone = append(standalone, e)
 			continue
 		}

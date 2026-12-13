@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -131,6 +132,53 @@ func (a *API) putWatch(w http.ResponseWriter, r *http.Request, film store.Watche
 		return
 	}
 	writeJSON(w, http.StatusOK, play)
+}
+
+// addTraktWatch records a viewing of a film that is not in the local index;
+// {id} is its Trakt id.
+func (a *API) addTraktWatch(w http.ResponseWriter, r *http.Request) {
+	id, err := parseInt64(r, "id")
+	if err != nil || id == 0 {
+		writeError(w, http.StatusBadRequest, "invalid trakt id")
+		return
+	}
+	in, ok := decodeWatch(w, r)
+	if !ok {
+		return
+	}
+	play, err := a.Store.AddFilmWatch(r.Context(), store.WatchedFilm{TraktID: id}, in)
+	if err != nil {
+		writeWatchError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, play)
+}
+
+// addFilmWatch records a viewing of any film by TMDB id, adding the film to
+// the watch history when it is in neither the library nor the Trakt mirror.
+// Body: the watch fields plus tmdb_id, title and year.
+func (a *API) addFilmWatch(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		watchReq
+		TMDBID int64  `json:"tmdb_id"`
+		Title  string `json:"title"`
+		Year   int    `json:"year"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	film, err := a.Store.WatchedFilmByTMDB(r.Context(), req.TMDBID, strings.TrimSpace(req.Title), req.Year)
+	if err != nil {
+		writeWatchError(w, err)
+		return
+	}
+	play, err := a.Store.AddFilmWatch(r.Context(), film, store.WatchInput(req.watchReq))
+	if err != nil {
+		writeWatchError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, play)
 }
 
 // listTheaters returns the theater names entered so far, for the watch

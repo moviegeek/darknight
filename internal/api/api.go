@@ -86,6 +86,8 @@ func (a *API) Router() http.Handler {
 	r.Post("/matches/rematch", a.rematchAll)
 
 	r.Get("/history", a.listHistory)
+	r.Post("/history/watches", a.addFilmWatch)
+	r.Post("/history/trakt/{id}/watches", a.addTraktWatch)
 	r.Put("/history/trakt/{id}/watches/{wid}", a.updateTraktWatch)
 	r.Get("/theaters", a.listTheaters)
 
