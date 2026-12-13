@@ -20,10 +20,10 @@ func TestListHistoryMergesLocalAndTrakt(t *testing.T) {
 	if _, err := s.DB.Exec(`INSERT INTO movie_files (movie_id, library_id, dir_path) VALUES (?, 1, '/m/alien')`, a); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddWatch(ctx, a, 1000, false); err != nil {
+	if _, err := s.AddWatch(ctx, a, store.WatchInput{WatchedAt: 1000, HasTime: false}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddWatch(ctx, a, 2000, false); err != nil {
+	if _, err := s.AddWatch(ctx, a, store.WatchInput{WatchedAt: 2000, HasTime: false}); err != nil {
 		t.Fatal(err)
 	}
 	// B: indexed without files, only Trakt knows it's watched (matched by imdb)

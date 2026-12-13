@@ -40,11 +40,13 @@ type TraktWatchedMeta struct {
 	VoteAverage      float64
 	Country          string
 	Countries        string
+	ReleaseDate      string // YYYY-MM-DD
 }
 
 // ReplaceTraktWatched makes trakt_watched mirror rows: new entries are
 // inserted, existing ones get their Trakt fields refreshed (TMDB metadata is
-// kept), and entries no longer on Trakt are deleted. One transaction.
+// kept), and entries no longer on Trakt are deleted - except those carrying a
+// record the user edited, which would become unreachable. One transaction.
 func (s *Store) ReplaceTraktWatched(ctx context.Context, rows []TraktWatched) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -102,7 +104,10 @@ func (s *Store) ReplaceTraktWatched(ctx context.Context, rows []TraktWatched) er
 		delete(existing, w.TraktID)
 	}
 	for id := range existing {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM trakt_watched WHERE trakt_id = ?`, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `
+			DELETE FROM trakt_watched WHERE trakt_id = ? AND NOT EXISTS (
+				SELECT 1 FROM watch_history h
+				WHERE h.movie_id IS NULL AND h.trakt_id = trakt_watched.trakt_id)`, id); err != nil {
 			return fmt.Errorf("delete trakt_watched %d: %w", id, err)
 		}
 	}
@@ -116,9 +121,7 @@ func (s *Store) ListTraktWatchedToEnrich(ctx context.Context, limit int) ([]Trak
 		SELECT ` + traktWatchedColumns + `
 		FROM trakt_watched t
 		WHERE t.enriched_at = 0
-		  AND NOT EXISTS (SELECT 1 FROM movies m WHERE
-		        (t.tmdb_id != 0 AND m.tmdb_id = t.tmdb_id)
-		     OR (t.imdb_id != '' AND LOWER(m.imdb_id) = LOWER(t.imdb_id)))
+		  AND NOT EXISTS (SELECT 1 FROM movies m WHERE ` + traktMovieMatch + `)
 		ORDER BY t.last_watched_at DESC`
 	if limit > 0 {
 		q += fmt.Sprintf(" LIMIT %d", limit)
@@ -133,10 +136,10 @@ func (s *Store) SaveTraktWatchedMeta(ctx context.Context, traktID int64, m Trakt
 		UPDATE trakt_watched SET
 			original_title = ?, title_en = ?, title_zh = ?, original_language = ?,
 			poster_path = ?, runtime = ?, vote_average = ?, country = ?, countries = ?,
-			enriched_at = ?
+			release_date = ?, enriched_at = ?
 		WHERE trakt_id = ?`,
 		m.OriginalTitle, m.TitleEn, m.TitleZh, m.OriginalLanguage,
-		m.PosterPath, m.Runtime, m.VoteAverage, m.Country, m.Countries,
+		m.PosterPath, m.Runtime, m.VoteAverage, m.Country, m.Countries, m.ReleaseDate,
 		time.Now().Unix(), traktID)
 	if err != nil {
 		return fmt.Errorf("save trakt_watched meta %d: %w", traktID, err)
@@ -151,7 +154,7 @@ func (s *Store) ListTraktWatched(ctx context.Context) ([]TraktWatched, error) {
 
 const traktWatchedColumns = `t.trakt_id, t.tmdb_id, t.imdb_id, t.slug, t.title, t.year, t.plays,
 	t.last_watched_at, t.original_title, t.title_en, t.title_zh, t.original_language,
-	t.poster_path, t.runtime, t.vote_average, t.country, t.countries, t.enriched_at`
+	t.poster_path, t.runtime, t.vote_average, t.country, t.countries, t.release_date, t.enriched_at`
 
 func (s *Store) queryTraktWatched(ctx context.Context, q string, args ...any) ([]TraktWatched, error) {
 	rows, err := s.DB.QueryContext(ctx, q, args...)
@@ -165,7 +168,7 @@ func (s *Store) queryTraktWatched(ctx context.Context, q string, args ...any) ([
 		if err := rows.Scan(&w.TraktID, &w.TMDBID, &w.IMDBID, &w.Slug, &w.Title, &w.Year,
 			&w.Plays, &w.LastWatchedAt, &w.OriginalTitle, &w.TitleEn, &w.TitleZh,
 			&w.OriginalLanguage, &w.PosterPath, &w.Runtime, &w.VoteAverage,
-			&w.Country, &w.Countries, &w.EnrichedAt); err != nil {
+			&w.Country, &w.Countries, &w.ReleaseDate, &w.EnrichedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, w)
@@ -181,8 +184,43 @@ type HistoryEntry struct {
 	Movie         *model.Movie
 	FileCount     int
 	Trakt         *TraktWatched
-	LastWatchedAt int64 // unix seconds, newest of local and Trakt
-	Plays         int   // best known play count (local history vs Trakt)
+	Latest        model.WatchPlay // the latest viewing; ID 0 = it has no record yet
+	LastWatchedAt int64           // Latest.WatchedAt: unix seconds, 0 = unknown
+	Plays         int             // best known play count (local history vs Trakt)
+}
+
+// newHistoryEntry builds an entry from a film's records (latest first), or
+// from fallback when it has none.
+func newHistoryEntry(plays []model.WatchPlay, fallback model.WatchPlay) HistoryEntry {
+	e := HistoryEntry{Latest: fallback, Plays: 1}
+	if len(plays) > 0 {
+		e.Latest, e.Plays = plays[0], len(plays)
+	}
+	e.LastWatchedAt = e.Latest.WatchedAt
+	return e
+}
+
+// mergeTrakt joins a film's Trakt entry into e. Trakt's last watch becomes
+// the latest viewing only when it is newer than every record in plays and
+// none of them already stands for it.
+func (e *HistoryEntry) mergeTrakt(tw *TraktWatched, plays []model.WatchPlay) {
+	if e.Trakt == nil {
+		e.Trakt = tw
+	}
+	e.Plays = max(e.Plays, tw.Plays)
+	at := tw.LastWatchedAt
+	if at == 0 || (e.LastWatchedAt != 0 && at <= e.LastWatchedAt) {
+		return
+	}
+	for i := range plays {
+		if p := &plays[i]; (p.TraktAt != nil && *p.TraktAt >= at) || sameViewing(p, at) {
+			return
+		}
+	}
+	movieID := e.Latest.MovieID
+	e.Latest = undetailedPlay(at, "trakt")
+	e.Latest.MovieID = movieID
+	e.LastWatchedAt = at
 }
 
 // ListHistory merges every watched film: local movies marked watched, and
@@ -190,9 +228,25 @@ type HistoryEntry struct {
 // then imdb_id) joins that movie's entry; unmatched Trakt entries stand
 // alone. Order is unspecified - the caller sorts.
 func (s *Store) ListHistory(ctx context.Context) ([]HistoryEntry, error) {
+	if err := s.adoptTraktRecords(ctx); err != nil {
+		return nil, err
+	}
+	plays, err := queryPlays(ctx, s.DB, `1 = 1`)
+	if err != nil {
+		return nil, err
+	}
+	moviePlays := make(map[int64][]model.WatchPlay) // latest first, per film
+	traktPlays := make(map[int64][]model.WatchPlay) // films not in the index
+	for _, p := range plays {
+		if p.MovieID != 0 {
+			moviePlays[p.MovieID] = append(moviePlays[p.MovieID], p)
+		} else {
+			traktPlays[p.TraktID] = append(traktPlays[p.TraktID], p)
+		}
+	}
+
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT `+movieColumns("m.")+`, ws.last_played_at,
-		       (SELECT COUNT(*) FROM watch_history h WHERE h.movie_id = m.id),
 		       (SELECT COUNT(*) FROM movie_files f WHERE f.movie_id = m.id)
 		FROM watch_status ws
 		JOIN movies m ON m.id = ws.movie_id
@@ -204,16 +258,16 @@ func (s *Store) ListHistory(ctx context.Context) ([]HistoryEntry, error) {
 	var order []int64
 	for rows.Next() {
 		var lastPlayed int64
-		var plays, files int
-		m, err := scanMovieRow(extraScanner{rows, []any{&lastPlayed, &plays, &files}})
+		var files int
+		m, err := scanMovieRow(extraScanner{rows, []any{&lastPlayed, &files}})
 		if err != nil {
 			rows.Close()
 			return nil, err
 		}
-		if plays == 0 {
-			plays = 1 // watched status without per-play rows (Trakt-only mark)
-		}
-		byMovie[m.ID] = &HistoryEntry{Movie: m, FileCount: files, LastWatchedAt: lastPlayed, Plays: plays}
+		// watched status without per-play rows = a Trakt-only mark
+		e := newHistoryEntry(moviePlays[m.ID], undetailedPlay(lastPlayed, "status"))
+		e.Movie, e.FileCount, e.Latest.MovieID = m, files, m.ID
+		byMovie[m.ID] = &e
 		order = append(order, m.ID)
 	}
 	rows.Close()
@@ -241,9 +295,10 @@ func (s *Store) ListHistory(ctx context.Context) ([]HistoryEntry, error) {
 			id = byIMDB[strings.ToLower(tw.IMDBID)]
 		}
 		if id == 0 {
-			standalone = append(standalone, HistoryEntry{
-				Trakt: tw, LastWatchedAt: tw.LastWatchedAt, Plays: tw.Plays,
-			})
+			own := traktPlays[tw.TraktID]
+			e := newHistoryEntry(own, undetailedPlay(tw.LastWatchedAt, "trakt"))
+			e.mergeTrakt(tw, own)
+			standalone = append(standalone, e)
 			continue
 		}
 		e, ok := byMovie[id]
@@ -254,24 +309,17 @@ func (s *Store) ListHistory(ctx context.Context) ([]HistoryEntry, error) {
 			if err != nil {
 				return nil, fmt.Errorf("history movie %d: %w", id, err)
 			}
-			var files int
+			ne := newHistoryEntry(moviePlays[id], undetailedPlay(tw.LastWatchedAt, "trakt"))
+			e = &ne
 			if err := s.DB.QueryRowContext(ctx,
-				`SELECT COUNT(*) FROM movie_files WHERE movie_id = ?`, id).Scan(&files); err != nil {
+				`SELECT COUNT(*) FROM movie_files WHERE movie_id = ?`, id).Scan(&e.FileCount); err != nil {
 				return nil, err
 			}
-			e = &HistoryEntry{Movie: m, FileCount: files}
+			e.Movie, e.Latest.MovieID = m, id
 			byMovie[id] = e
 			order = append(order, id)
 		}
-		if e.Trakt == nil {
-			e.Trakt = tw
-		}
-		if tw.LastWatchedAt > e.LastWatchedAt {
-			e.LastWatchedAt = tw.LastWatchedAt
-		}
-		if tw.Plays > e.Plays {
-			e.Plays = tw.Plays
-		}
+		e.mergeTrakt(tw, moviePlays[id])
 	}
 
 	out := make([]HistoryEntry, 0, len(order)+len(standalone))
@@ -302,7 +350,8 @@ type TraktPlay struct {
 type TraktPlaysResult struct {
 	Removed       int // previous source='trakt' rows dropped
 	Inserted      int
-	SkippedManual int // a manual play within manualDedupWindow already covers it
+	SkippedManual int // a manual play of the same viewing already covers it
+	KeptEdited    int // the user edited this imported play; the edit stands
 	Duplicates    int // same movie + same time listed twice in the input
 	Movies        int // distinct movies with at least one play
 }
@@ -311,11 +360,26 @@ type TraktPlaysResult struct {
 // the same movie is taken to be the same viewing, logged in both places.
 const manualDedupWindow = 12 * 60 * 60
 
+// sameViewing reports whether a manually logged play and a Trakt time are the
+// same viewing: within manualDedupWindow, or on the same local day when the
+// play has no clock time. Imprecise dates never match - they can't tell.
+func sameViewing(p *model.WatchPlay, traktAt int64) bool {
+	if p.Source != "manual" || p.Precision != model.PrecisionDay {
+		return false
+	}
+	if d := p.WatchedAt - traktAt; d < manualDedupWindow && d > -manualDedupWindow {
+		return true
+	}
+	return !p.HasTime &&
+		time.Unix(p.WatchedAt, 0).Format(time.DateOnly) == time.Unix(traktAt, 0).Format(time.DateOnly)
+}
+
 // ReplaceTraktPlays makes the source='trakt' rows of watch_history match
 // plays (an export is a full snapshot, so earlier imported rows are dropped
-// first). Manual rows are never touched. Every movie with a play is then
-// marked watched, with last_played_at advanced to its newest play (never
-// moved backwards). One transaction.
+// first). Manual rows and imported rows the user has edited are never
+// touched. Every movie with a play is then marked watched, with
+// last_played_at advanced to its newest play (never moved backwards). One
+// transaction.
 func (s *Store) ReplaceTraktPlays(ctx context.Context, plays []TraktPlay) (*TraktPlaysResult, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -324,29 +388,23 @@ func (s *Store) ReplaceTraktPlays(ctx context.Context, plays []TraktPlay) (*Trak
 	defer func() { _ = tx.Rollback() }()
 	res := &TraktPlaysResult{}
 
-	del, err := tx.ExecContext(ctx, `DELETE FROM watch_history WHERE source = 'trakt'`)
+	if err := adoptTraktRecords(ctx, tx); err != nil {
+		return nil, err
+	}
+	del, err := tx.ExecContext(ctx, `DELETE FROM watch_history WHERE source = 'trakt' AND trakt_at IS NULL`)
 	if err != nil {
 		return nil, fmt.Errorf("drop trakt plays: %w", err)
 	}
 	n, _ := del.RowsAffected()
 	res.Removed = int(n)
 
-	manual := make(map[int64][]int64)
-	rows, err := tx.QueryContext(ctx, `SELECT movie_id, watched_at FROM watch_history WHERE source = 'manual'`)
+	keptRows, err := queryPlays(ctx, tx, `h.movie_id IS NOT NULL`)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var id, at int64
-		if err := rows.Scan(&id, &at); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		manual[id] = append(manual[id], at)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+	kept := make(map[int64][]model.WatchPlay)
+	for _, p := range keptRows {
+		kept[p.MovieID] = append(kept[p.MovieID], p)
 	}
 
 	ins, err := tx.PrepareContext(ctx, `
@@ -359,6 +417,7 @@ func (s *Store) ReplaceTraktPlays(ctx context.Context, plays []TraktPlay) (*Trak
 
 	now := time.Now().Unix()
 	seen := make(map[TraktPlay]bool)
+	movies := make(map[int64]bool)
 	newest := make(map[int64]int64)
 	for _, p := range plays {
 		// WatchedAt may be negative: Trakt's "watched at release date"
@@ -371,15 +430,19 @@ func (s *Store) ReplaceTraktPlays(ctx context.Context, plays []TraktPlay) (*Trak
 			continue
 		}
 		seen[p] = true
+		movies[p.MovieID] = true
+		edited, covered := false, false
+		for i := range kept[p.MovieID] {
+			k := &kept[p.MovieID][i]
+			edited = edited || (k.TraktAt != nil && *k.TraktAt == p.WatchedAt)
+			covered = covered || sameViewing(k, p.WatchedAt)
+		}
+		if edited {
+			res.KeptEdited++
+			continue
+		}
 		if cur, ok := newest[p.MovieID]; !ok || p.WatchedAt > cur {
 			newest[p.MovieID] = p.WatchedAt
-		}
-		covered := false
-		for _, at := range manual[p.MovieID] {
-			if d := at - p.WatchedAt; d < manualDedupWindow && d > -manualDedupWindow {
-				covered = true
-				break
-			}
 		}
 		if covered {
 			res.SkippedManual++
@@ -395,6 +458,6 @@ func (s *Store) ReplaceTraktPlays(ctx context.Context, plays []TraktPlay) (*Trak
 			return nil, err
 		}
 	}
-	res.Movies = len(newest)
+	res.Movies = len(movies)
 	return res, tx.Commit()
 }

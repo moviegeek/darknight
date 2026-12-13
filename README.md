@@ -49,10 +49,18 @@ Single binary, single database file, no external services.
 - **Watch history (观看历史)** - every film you've watched, in the library or
   not, as a poster grid: local plays merged with the full Trakt watched list
   (mirrored on each sync, with TMDB posters fetched in the background for
-  films you don't own). Sorted by last watch time by default (grouped by
-  month), or by title / year / rating / runtime / play count. Films in the
+  films you don't own). Sorted by last watch time by default (one section per
+  year, unknown dates at the bottom by release date), or by title / year / rating / runtime /
+  play count. A film watched more than once shows its latest viewing and a
+  `×N` count. Films in the
   library show in full colour with an "在库" badge; the rest are dimmed in a
   dashed outline marked "未收藏" and link out to Trakt.
+- **Flexible watch records** - a viewing can be dated by day, month, quarter,
+  year, or "don't remember", and optionally say where: at home or in a theater
+  (with the theater's name, suggested from earlier entries). Imprecise dates
+  sort as the end of their period. Every record is editable, from the detail
+  page or the history page's pencil button; edits to Trakt records survive
+  later imports and syncs.
 
 ## Architecture
 
@@ -154,6 +162,14 @@ GET    /movies/{id}/files
 GET    /movies/{id}/files/{fid}    # includes audio_tracks + subtitles
 GET    /collections
 
+GET    /movies/{id}/watches        # every viewing, latest first
+POST   /movies/{id}/watches        {precision, watched_at, has_time, period, location, theater}
+PUT    /movies/{id}/watches/{wid}  # same body; wid 0 = a Trakt mark without a record yet
+DELETE /movies/{id}/watches/{wid}  # wid "latest" = the latest viewing
+GET    /history?sort=&desc=&q=&scope=&country=&runtime_bucket=&watch_year=&rewatched=
+PUT    /history/trakt/{traktId}/watches/{wid}  # edit a film that is not in the library
+GET    /theaters                   # theater names used so far
+
 POST   /trakt/connect              # start OAuth device flow -> {user_code, verification_url}
 GET    /trakt/status               # connection + last-sync state; polls a pending connect
 POST   /trakt/sync                 # one watch-status import -> statistics
@@ -191,8 +207,9 @@ darknight trakt-import refs/trakt-export.zip
 Every watched film (`watched-movies-*.json`) fills the 观看历史 page, owned or
 not; every viewing (`watched-history-*.json`) of a film in the library becomes
 a dated play on its detail page and marks it watched. Plays already logged by
-hand within 12h are not duplicated. Re-importing a newer export replaces what
-the previous import wrote. TMDB posters for films not in the library are then
+hand within 12h (or on the same day, when logged without a time) are not
+duplicated. Re-importing a newer export replaces what the previous import
+wrote, except records you have edited since. TMDB posters for films not in the library are then
 fetched (`--no-enrich` skips this; the server resumes it on start).
 
 ### Bilingual title display

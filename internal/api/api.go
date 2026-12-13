@@ -74,6 +74,7 @@ func (a *API) Router() http.Handler {
 	r.Get("/movies/{id}/files/{fid}", a.getMovieFile)
 	r.Get("/movies/{id}/watches", a.listWatches)
 	r.Post("/movies/{id}/watches", a.addWatch)
+	r.Put("/movies/{id}/watches/{wid}", a.updateWatch)
 	r.Delete("/movies/{id}/watches/{wid}", a.deleteWatch)
 
 	r.Get("/matches/pending", a.listPendingMatches)
@@ -85,6 +86,8 @@ func (a *API) Router() http.Handler {
 	r.Post("/matches/rematch", a.rematchAll)
 
 	r.Get("/history", a.listHistory)
+	r.Put("/history/trakt/{id}/watches/{wid}", a.updateTraktWatch)
+	r.Get("/theaters", a.listTheaters)
 
 	r.Get("/countries", a.listCountries)
 	r.Get("/genres", a.listGenres)

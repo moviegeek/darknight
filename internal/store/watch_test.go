@@ -13,11 +13,11 @@ func TestAddListDeleteWatch(t *testing.T) {
 	s := newTestStore(t)
 	id := seedMovie(t, s, model.Movie{Title: "Watch Me", Year: 2020, TMDBID: 9001})
 
-	p1, err := s.AddWatch(ctx, id, 1_700_000_000, false)
+	p1, err := s.AddWatch(ctx, id, store.WatchInput{WatchedAt: 1_700_000_000, HasTime: false})
 	if err != nil {
 		t.Fatalf("add first: %v", err)
 	}
-	p2, err := s.AddWatch(ctx, id, 1_700_100_000, true)
+	p2, err := s.AddWatch(ctx, id, store.WatchInput{WatchedAt: 1_700_100_000, HasTime: true})
 	if err != nil {
 		t.Fatalf("add second: %v", err)
 	}

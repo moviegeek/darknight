@@ -55,13 +55,14 @@ export default function HistoryPage() {
   const countries = data?.countries ?? [];
   const watchYears = data?.watch_years ?? [];
 
-  // When sorted by watch time, group the cards under month headers the way
-  // trakt's history does. Any other sort is a single flat grid.
+  // When sorted by watch time, group the cards by the year of the latest
+  // viewing; the server puts unknown dates last. Any other sort is a single
+  // flat grid.
   const groups = useMemo(() => {
     if (query.sort !== "last_watched") return [{ label: "", items }];
     const out: Array<{ label: string; items: HistoryItem[] }> = [];
     for (const it of items) {
-      const label = monthLabel(it.last_watched_at);
+      const label = it.watch_year ? String(it.watch_year) : "日期未知";
       const last = out[out.length - 1];
       if (last && last.label === label) last.items.push(it);
       else out.push({ label, items: [it] });
@@ -176,10 +177,13 @@ export default function HistoryPage() {
           />
         ) : (
           <>
-            {groups.map((g) => (
-              <section key={g.label || "all"} className="mb-6">
+            {groups.map((g, i) => (
+              <section
+                key={g.label || "all"}
+                className={cn("mb-8", i > 0 && "border-t border-border pt-5")}
+              >
                 {g.label && (
-                  <h2 className="mb-3 flex items-baseline gap-2 border-b border-border pb-1.5 text-sm font-medium text-ink">
+                  <h2 className="mb-3 flex items-baseline gap-2 text-xl font-semibold text-ink">
                     {g.label}
                     <span className="text-xs font-normal text-ink-dim">
                       {g.items.length} 部
@@ -206,12 +210,6 @@ export default function HistoryPage() {
       </div>
     </div>
   );
-}
-
-function monthLabel(unix: number): string {
-  if (!unix) return "观看时间未知";
-  const d = new Date(unix * 1000);
-  return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月`;
 }
 
 function EmptyState({ filtered }: { filtered: boolean }) {

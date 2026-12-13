@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -102,5 +103,131 @@ func TestHistoryFiltersAndFacets(t *testing.T) {
 
 	if rt := get("?runtime_bucket=3-inf"); len(rt.Items) != 1 {
 		t.Fatalf("runtime filter: %+v", rt.Items)
+	}
+}
+
+func TestHistoryImpreciseDatesAndEditing(t *testing.T) {
+	st, srv := newApp(t)
+	ctx := context.Background()
+	at := func(y int, m time.Month, d int) int64 { return time.Date(y, m, d, 20, 0, 0, 0, time.Local).Unix() }
+	if err := st.ReplaceTraktWatched(ctx, []store.TraktWatched{
+		{TraktID: 1, Title: "Exact", Plays: 1, LastWatchedAt: at(2023, 12, 30)},
+		{TraktID: 2, Title: "Old", Plays: 1, LastWatchedAt: at(1965, 1, 1)},
+		{TraktID: 3, Title: "YearOnly", Plays: 1, LastWatchedAt: at(2025, 1, 1)},
+		{TraktID: 4, Title: "Quarter", Plays: 1, LastWatchedAt: at(2025, 1, 1)},
+		{TraktID: 5, Title: "Forgotten", Plays: 1, LastWatchedAt: at(2025, 1, 1)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	put := func(path, body string) int {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPut, srv.URL+"/api"+path, strings.NewReader(body))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	for path, body := range map[string]string{
+		"/history/trakt/3/watches/0": `{"precision":"year","period":"2023"}`,
+		"/history/trakt/4/watches/0": `{"precision":"quarter","period":"2023-Q4","location":"theater","theater":"Rex"}`,
+		"/history/trakt/5/watches/0": `{"precision":"unknown"}`,
+	} {
+		if c := put(path, body); c != http.StatusOK {
+			t.Fatalf("PUT %s = %d", path, c)
+		}
+	}
+	if c := put("/history/trakt/3/watches/0", `{"precision":"month","period":"nope"}`); c != http.StatusBadRequest {
+		t.Fatalf("bad period = %d", c)
+	}
+	if c := put("/history/trakt/77/watches/0", `{"precision":"unknown"}`); c != http.StatusNotFound {
+		t.Fatalf("unknown film = %d", c)
+	}
+
+	titles := func(qs string) string {
+		t.Helper()
+		res, err := http.Get(srv.URL + "/api/history" + qs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var out historyResp
+		if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, it := range out.Items {
+			names = append(names, it.Title)
+		}
+		return strings.Join(names, ",")
+	}
+	if got := titles(""); got != "YearOnly,Quarter,Exact,Old,Forgotten" {
+		t.Errorf("newest first: %s", got)
+	}
+	if got := titles("?sort=last_watched"); got != "Old,Exact,Quarter,YearOnly,Forgotten" {
+		t.Errorf("oldest first must still end with unknown: %s", got)
+	}
+	if got := titles("?watch_year=2023"); got != "YearOnly,Quarter,Exact" {
+		t.Errorf("watch_year=2023: %s", got)
+	}
+
+	res, err := http.Get(srv.URL + "/api/theaters")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var names []string
+	_ = json.NewDecoder(res.Body).Decode(&names)
+	if len(names) != 1 || names[0] != "Rex" {
+		t.Errorf("theaters = %v", names)
+	}
+}
+
+// Films with an unknown watch date end the list, newest release first, in
+// both sort directions; a bare year stands in for a missing release date.
+func TestHistoryUnknownDatesByRelease(t *testing.T) {
+	st, srv := newApp(t)
+	ctx := context.Background()
+	m := model.Movie{Title: "Owned2003", TMDBID: 9, Year: 2003}
+	if err := st.UpsertMovieSeed(ctx, &m); err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	_ = st.DB.QueryRow(`SELECT id FROM movies WHERE tmdb_id = 9`).Scan(&id)
+	if _, err := st.DB.Exec(`UPDATE movies SET release_date = '2003-12-01' WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddWatch(ctx, id, store.WatchInput{Precision: "unknown"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.ReplaceTraktWatched(ctx, []store.TraktWatched{
+		{TraktID: 1, Title: "Dated", Year: 1990, Plays: 1, LastWatchedAt: 1_700_000_000},
+		{TraktID: 2, Title: "Early2003", Year: 2003, Plays: 1},
+		{TraktID: 3, Title: "YearOnly1999", Year: 1999, Plays: 1},
+		{TraktID: 4, Title: "New2010", Year: 2010, Plays: 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_ = st.SaveTraktWatchedMeta(ctx, 2, store.TraktWatchedMeta{ReleaseDate: "2003-02-01"})
+	_ = st.SaveTraktWatchedMeta(ctx, 4, store.TraktWatchedMeta{ReleaseDate: "2010-05-05"})
+	for _, qs := range []string{"", "?sort=last_watched"} {
+		res, err := http.Get(srv.URL + "/api/history" + qs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out historyResp
+		err = json.NewDecoder(res.Body).Decode(&out)
+		res.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, it := range out.Items {
+			got = append(got, it.Title)
+		}
+		if s := strings.Join(got, ","); s != "Dated,New2010,Owned2003,Early2003,YearOnly1999" {
+			t.Errorf("%q: %s", qs, s)
+		}
 	}
 }

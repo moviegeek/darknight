@@ -36,6 +36,7 @@ func (e *Enricher) LookupTraktMeta(ctx context.Context, tmdbID int64, imdbID, ti
 		PosterPath:       d.PosterPath,
 		Runtime:          d.Runtime,
 		VoteAverage:      d.VoteAverage,
+		ReleaseDate:      d.ReleaseDate,
 	}
 	var codes []string
 	for _, c := range d.ProductionCountries {

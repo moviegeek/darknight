@@ -75,7 +75,7 @@ func TestImportExportFolder(t *testing.T) {
 	}
 
 	// a manual play of the same viewing must not be duplicated
-	if _, err := st.AddWatch(ctx, owned, 1735848000+3600, true); err != nil { // 2025-01-02T21:00Z
+	if _, err := st.AddWatch(ctx, owned, store.WatchInput{WatchedAt: 1735848000 + 3600, HasTime: true}); err != nil { // 2025-01-02T21:00Z
 		t.Fatal(err)
 	}
 

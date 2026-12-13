@@ -81,7 +81,7 @@ func runTraktImport(ctx context.Context, args []string) int {
 	w := res.Written
 	rt.log.Info("trakt-import: written",
 		"history_films", res.Films, "plays_inserted", w.Inserted, "plays_replaced", w.Removed,
-		"plays_already_logged_manually", w.SkippedManual, "duplicate_plays", w.Duplicates,
+		"plays_already_logged_manually", w.SkippedManual, "plays_kept_as_edited", w.KeptEdited, "duplicate_plays", w.Duplicates,
 		"films_marked_watched", w.Movies)
 
 	if !enrich {

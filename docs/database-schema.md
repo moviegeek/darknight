@@ -218,6 +218,24 @@ audio_tracks / subtitles    genres / people / credits / collections
 
 ---
 
+### 15. `watch_history` - 每次观看的记录（migration 012，014 重建）
+
+每行是一次观看，同一部电影可以有多行。`watch_status` 是它的汇总。
+
+| 列 | 说明 |
+|---|---|
+| `movie_id` (FK->movies) | 本地电影；NULL 表示资料库里没有这部电影 |
+| `trakt_id` | 没有 `movie_id` 时对应 `trakt_watched` 的行；电影入库后由 `adoptTraktRecords()` 补上 `movie_id` |
+| `precision` | `day` / `month` / `quarter` / `year` / `unknown` |
+| `period` | 非精确日期的已知部分：`2023-06` / `2023-Q2` / `2023`；`day` 和 `unknown` 为空 |
+| `watched_at` | 排序键：精确时间，或该时间段的最后一秒；0 = 未知 |
+| `has_time` | 1 = 知道具体钟点 |
+| `location` / `theater` | 空 / `home` / `theater`，以及可选的影院名称 |
+| `source` | `manual` / `trakt` |
+| `trakt_at` | 用户编辑过的 Trakt 记录保留的原始时间；重新导入或同步时据此识别，不覆盖也不重复添加 |
+
+---
+
 ## 数据流：从磁盘到数据库
 
 ```

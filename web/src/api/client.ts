@@ -22,6 +22,7 @@ import type {
   CandidatesResponse,
   HistoryQuery,
   HistoryResponse,
+  WatchInput,
   WatchPlay,
 } from "./types";
 
@@ -85,12 +86,28 @@ export const getMovieFile = (movieId: number, fileId: number) =>
 // ----- watch history -----
 export const listWatches = (movieId: number) =>
   http<WatchPlay[]>(`/api/movies/${movieId}/watches`);
-export const addWatch = (movieId: number, watchedAt: number, hasTime: boolean) =>
-  http<WatchPlay>(`/api/movies/${movieId}/watches`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ watched_at: watchedAt, has_time: hasTime }),
-  });
+const jsonBody = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+export const addWatch = (movieId: number, input: WatchInput) =>
+  http<WatchPlay>(`/api/movies/${movieId}/watches`, jsonBody("POST", input));
+// Edits one viewing; wid 0 is the viewing without a record yet. Films that
+// are not in the local index (movie_id 0) are addressed by their Trakt id.
+export const updateWatch = (
+  film: { movie_id: number; trakt_id?: number },
+  wid: number,
+  input: WatchInput
+) =>
+  http<WatchPlay>(
+    film.movie_id
+      ? `/api/movies/${film.movie_id}/watches/${wid}`
+      : `/api/history/trakt/${film.trakt_id}/watches/${wid}`,
+    jsonBody("PUT", input)
+  );
+// Theater names entered so far, most used first.
+export const listTheaters = () => http<string[]>("/api/theaters");
 // wid "latest" (or 0) removes the most recent play; otherwise a history id.
 export const deleteWatch = (movieId: number, wid: number | "latest" = "latest") =>
   http<void>(`/api/movies/${movieId}/watches/${wid}`, { method: "DELETE" });

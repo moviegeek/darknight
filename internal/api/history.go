@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
+	"github.com/moviegeek/darknight/internal/model"
 	"github.com/moviegeek/darknight/internal/store"
 )
 
@@ -37,8 +37,10 @@ type historyItem struct {
 	Country          string  `json:"country"`
 	Countries        string  `json:"countries"`
 
-	LastWatchedAt int64 `json:"last_watched_at"` // unix seconds, 0 = unknown
-	Plays         int   `json:"plays"`
+	LastWatchedAt int64           `json:"last_watched_at"` // unix seconds, 0 = unknown
+	WatchYear     int             `json:"watch_year"`      // calendar year of the latest viewing, 0 = unknown
+	LastWatch     model.WatchPlay `json:"last_watch"`      // the latest viewing; id 0 = no record yet
+	Plays         int             `json:"plays"`
 
 	// best-file badges, in-library films only
 	FileCount      int    `json:"file_count"`
@@ -47,7 +49,8 @@ type historyItem struct {
 	DolbyVision    bool   `json:"dolby_vision"`
 	HasChiSubtitle bool   `json:"has_chi_subtitle"`
 
-	sortTitle string
+	sortTitle   string
+	sortRelease string // release date, or just the year when that is all we know
 }
 
 // historyFilter is the parsed filter part of a /api/history query. Each
@@ -88,7 +91,7 @@ func (f *historyFilter) match(it *historyItem, skip int) bool {
 	if skip != hdRuntime && f.runtime != "" && runtimeBand(it.Runtime) != f.runtime {
 		return false
 	}
-	if skip != hdWatchYear && f.watchYear != 0 && watchYear(it.LastWatchedAt) != f.watchYear {
+	if skip != hdWatchYear && f.watchYear != 0 && it.WatchYear != f.watchYear {
 		return false
 	}
 	if skip != hdRewatched && f.rewatched && it.Plays < 2 {
@@ -111,14 +114,6 @@ func runtimeBand(min int) string {
 	default:
 		return "3-inf"
 	}
-}
-
-// watchYear is the server-local calendar year of a watch time, 0 = unknown.
-func watchYear(unix int64) int {
-	if unix == 0 {
-		return 0
-	}
-	return time.Unix(unix, 0).Year()
 }
 
 func itemCountries(it *historyItem) []string {
@@ -198,7 +193,7 @@ func (a *API) listHistory(w http.ResponseWriter, r *http.Request) {
 		for _, c := range itemCountries(it) {
 			countryTotals[c]++
 		}
-		if y := watchYear(it.LastWatchedAt); y != 0 {
+		if y := it.WatchYear; y != 0 {
 			yearTotals[y]++
 		}
 
@@ -221,7 +216,7 @@ func (a *API) listHistory(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if f.match(it, hdWatchYear) {
-			if y := watchYear(it.LastWatchedAt); y != 0 {
+			if y := it.WatchYear; y != 0 {
 				facets.WatchYear[strconv.Itoa(y)]++
 			}
 		}
@@ -262,7 +257,12 @@ func (a *API) listHistory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) historyItemFrom(r *http.Request, e *store.HistoryEntry) historyItem {
-	it := historyItem{LastWatchedAt: e.LastWatchedAt, Plays: e.Plays}
+	it := historyItem{
+		LastWatchedAt: e.LastWatchedAt,
+		WatchYear:     store.WatchYear(&e.Latest),
+		LastWatch:     e.Latest,
+		Plays:         e.Plays,
+	}
 	if t := e.Trakt; t != nil {
 		it.TraktID = t.TraktID
 		it.TraktSlug = t.Slug
@@ -280,6 +280,7 @@ func (a *API) historyItemFrom(r *http.Request, e *store.HistoryEntry) historyIte
 		it.Year, it.Runtime = m.Year, m.Runtime
 		it.PosterPath, it.VoteAverage = m.PosterPath, m.VoteAverage
 		it.Country, it.Countries = m.Country, m.Countries
+		it.sortRelease = cmp.Or(m.ReleaseDate, strconv.Itoa(m.Year))
 		it.sortTitle = m.SortTitle
 		if it.sortTitle == "" {
 			it.sortTitle = historySortTitle(m.Title)
@@ -313,6 +314,7 @@ func (a *API) historyItemFrom(r *http.Request, e *store.HistoryEntry) historyIte
 	it.Year, it.Runtime = t.Year, t.Runtime
 	it.PosterPath, it.VoteAverage = t.PosterPath, t.VoteAverage
 	it.Country, it.Countries = t.Country, t.Countries
+	it.sortRelease = cmp.Or(t.ReleaseDate, strconv.Itoa(t.Year))
 	it.sortTitle = historySortTitle(cmp.Or(t.OriginalTitle, t.Title))
 	return it
 }
@@ -338,8 +340,16 @@ func historySortTitle(title string) string {
 	return t
 }
 
+// precisionRank orders dates that end at the same instant: newest first, "2023"
+// comes before "2023 Q4", then "2023-12".
+func precisionRank(p string) int {
+	return slices.Index([]string{model.PrecisionDay, model.PrecisionMonth,
+		model.PrecisionQuarter, model.PrecisionYear}, p)
+}
+
 // sortHistory orders items in place. Ties break on title (ascending) so the
-// order is stable across requests.
+// order is stable across requests. Sorted by last watch, films with an
+// unknown date always go last, newest release first, whatever the direction.
 func sortHistory(items []historyItem, field string, desc bool) {
 	key := func(a, b *historyItem) int {
 		switch field {
@@ -354,10 +364,22 @@ func sortHistory(items []historyItem, field string, desc bool) {
 		case "plays":
 			return cmp.Compare(a.Plays, b.Plays)
 		default: // last_watched
-			return cmp.Compare(a.LastWatchedAt, b.LastWatchedAt)
+			return cmp.Or(cmp.Compare(a.LastWatchedAt, b.LastWatchedAt),
+				cmp.Compare(precisionRank(a.LastWatch.Precision), precisionRank(b.LastWatch.Precision)))
 		}
 	}
+	byWatch := !slices.Contains([]string{"title", "year", "vote_average", "runtime", "plays"}, field)
 	slices.SortStableFunc(items, func(a, b historyItem) int {
+		if ua, ub := a.LastWatchedAt == 0, b.LastWatchedAt == 0; byWatch && (ua || ub) {
+			switch {
+			case !ub:
+				return 1
+			case !ua:
+				return -1
+			}
+			return cmp.Or(strings.Compare(b.sortRelease, a.sortRelease),
+				strings.Compare(a.sortTitle, b.sortTitle))
+		}
 		c := key(&a, &b)
 		if desc {
 			c = -c
