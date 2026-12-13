@@ -19,6 +19,7 @@ var ErrInvalidWatch = errors.New("invalid watch record")
 const maxTheaterName = 100 // characters
 const maxSeat = 50         // characters
 const maxScreen = 50       // characters
+const maxPeople = 99
 
 // WatchInput is the user-editable part of a watch record.
 type WatchInput struct {
@@ -30,6 +31,7 @@ type WatchInput struct {
 	Theater   string // LocationTheater only
 	Screen    string // LocationTheater only: "Screen 10", "シアター12 IMAX2D"
 	Seat      string // LocationTheater only: "G-11", or "D-13, D-15"
+	People    int    // people watching together, counting me; 0 is taken as 1 (alone)
 }
 
 var (
@@ -59,6 +61,13 @@ func (in *WatchInput) normalize() error {
 		if in.Precision == model.PrecisionUnknown {
 			in.Period = ""
 		}
+	}
+
+	if in.People == 0 {
+		in.People = 1
+	}
+	if in.People < 1 || in.People > maxPeople {
+		return fmt.Errorf("%w: people must be 1 to %d", ErrInvalidWatch, maxPeople)
 	}
 
 	switch in.Location {

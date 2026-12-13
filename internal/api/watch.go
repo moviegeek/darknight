@@ -22,6 +22,7 @@ type watchReq struct {
 	Theater   string `json:"theater"`    // optional, theater only
 	Screen    string `json:"screen"`     // optional, theater only: "Screen 10"
 	Seat      string `json:"seat"`       // optional, theater only: "G-11"
+	People    int    `json:"people"`     // people watching together, counting me; 0 or 1 = alone
 }
 
 func decodeWatch(w http.ResponseWriter, r *http.Request) (in store.WatchInput, ok bool) {

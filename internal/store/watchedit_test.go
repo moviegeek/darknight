@@ -325,3 +325,38 @@ func TestWatchSeat(t *testing.T) {
 		t.Fatal("overlong seat accepted")
 	}
 }
+
+// People defaults to 1 (alone), keeps a count for any location, and must be
+// 1 to 99.
+func TestWatchPeople(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	id := seedMovie(t, s, model.Movie{Title: "Friends", TMDBID: 1})
+	p, err := s.AddWatch(ctx, id, store.WatchInput{WatchedAt: local(2026, 7, 12, 13), HasTime: true})
+	if err != nil || p.People != 1 {
+		t.Fatalf("default: %+v err=%v", p, err)
+	}
+	p, err = s.UpdateWatch(ctx, store.WatchedFilm{MovieID: id}, p.ID,
+		store.WatchInput{WatchedAt: p.WatchedAt, HasTime: true, Location: "theater", Seat: "G-11, G-12", People: 2})
+	if err != nil || p.People != 2 {
+		t.Fatalf("theater with a friend: %+v err=%v", p, err)
+	}
+	plays, err := s.ListWatchHistory(ctx, id)
+	if err != nil || len(plays) != 1 || plays[0].People != 2 {
+		t.Fatalf("stored: %+v err=%v", plays, err)
+	}
+	p, err = s.UpdateWatch(ctx, store.WatchedFilm{MovieID: id}, p.ID,
+		store.WatchInput{WatchedAt: p.WatchedAt, HasTime: true, Location: "home", People: 3})
+	if err != nil || p.People != 3 {
+		t.Fatalf("home with friends: %+v err=%v", p, err)
+	}
+	for _, n := range []int{-1, 100} {
+		if _, err := s.AddWatch(ctx, id, store.WatchInput{WatchedAt: p.WatchedAt, People: n}); err == nil {
+			t.Errorf("people %d accepted", n)
+		}
+	}
+	h, err := s.ListHistory(ctx)
+	if err != nil || len(h) != 1 || !h[0].WithFriends {
+		t.Fatalf("history: %+v err=%v", h, err)
+	}
+}

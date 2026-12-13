@@ -229,6 +229,7 @@ type WatchPlay struct {
 	Theater   string `json:"theater"`            // theater name, optional
 	Screen    string `json:"screen"`             // theater screen, optional: "Screen 10"
 	Seat      string `json:"seat"`               // theater seat(s), optional: "G-11"
+	People    int    `json:"people"`             // people watching together, counting me: 1 = alone
 	Source    string `json:"source"`             // manual | trakt | status
 	CreatedAt int64  `json:"created_at"`
 

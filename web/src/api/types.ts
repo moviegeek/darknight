@@ -103,6 +103,7 @@ export interface WatchPlay {
   theater: string;
   screen: string; // theater screen, "Screen 10"
   seat: string; // theater seat(s), "G-11"
+  people: number; // people watching together, counting me: 1 = alone
   source: string; // manual | trakt | status
   created_at: number;
 }
@@ -118,6 +119,7 @@ export interface WatchInput {
   theater: string;
   screen: string;
   seat: string;
+  people: number;
 }
 
 // MovieDetail is the response shape of GET /api/movies/:id - a Movie plus the
@@ -416,6 +418,7 @@ export interface HistoryItem {
   plays: number;
   in_theater: boolean; // any viewing in a theater
   at_home: boolean; // any viewing not in a theater (home or not recorded)
+  with_friends: boolean; // any viewing with more than one person
   file_count: number;
   best_resolution: string;
   best_hdr: string;

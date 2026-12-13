@@ -6,7 +6,7 @@ import { addWatch, deleteWatch, updateWatch } from "../api/client";
 import type { MovieDetail, WatchPlay } from "../api/types";
 import { cn } from "../lib/format";
 import { formatWatch, invalidateWatches } from "../lib/watch";
-import { LocationIcon, WatchDialog } from "./WatchDialog";
+import { FriendsIcon, LocationIcon, WatchDialog } from "./WatchDialog";
 
 export function WatchControls({ movie }: { movie: MovieDetail }) {
   const qc = useQueryClient();
@@ -63,6 +63,7 @@ export function WatchControls({ movie }: { movie: MovieDetail }) {
               >
                 <span className="shrink-0">{formatWatch(p, true)}</span>
                 <LocationIcon location={p.location} theater={p.theater} screen={p.screen} seat={p.seat} />
+                <FriendsIcon people={p.people} />
                 {p.theater && <span className="truncate text-ink-dim">{p.theater}</span>}
                 {(p.screen || p.seat) && (
                   <span className="shrink-0 text-ink-dim">{[p.screen, p.seat].filter(Boolean).join(" · ")}</span>

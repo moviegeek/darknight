@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Clock, Film, Home, Popcorn, X } from "lucide-react";
+import { Check, Clock, Film, Home, Popcorn, Users, X } from "lucide-react";
 
 import { listTheaters } from "../api/client";
 import type { WatchInput, WatchLocation, WatchPlay, WatchPrecision } from "../api/types";
@@ -20,6 +20,11 @@ const LOCATIONS: Array<{ value: WatchLocation; label: string }> = [
   { value: "", label: "不填" },
   { value: "theater", label: "影院" },
   { value: "home", label: "家里" },
+];
+
+const COMPANY: Array<{ value: "alone" | "friends"; label: string }> = [
+  { value: "alone", label: "一个人" },
+  { value: "friends", label: "和朋友" },
 ];
 
 const FIRST_YEAR = 1930;
@@ -45,6 +50,18 @@ export function LocationIcon({
   return (
     <span title={label} aria-label={label} role="img" className="shrink-0">
       <Icon className={cn("h-3 w-3", className)} />
+    </span>
+  );
+}
+
+// FriendsIcon marks a viewing (or a film) watched together with other people.
+// The count is only in the tooltip.
+export function FriendsIcon({ people, className }: { people?: number; className?: string }) {
+  if (!people || people < 2) return null;
+  const label = people > 2 ? `和朋友一起看（${people} 人）` : "和朋友一起看";
+  return (
+    <span title={label} aria-label={label} role="img" className="shrink-0">
+      <Users className={cn("h-3 w-3", className)} />
     </span>
   );
 }
@@ -102,6 +119,9 @@ export function WatchDialog({
   const [theater, setTheater] = useState(initial?.theater ?? "");
   const [screen, setScreen] = useState(initial?.screen ?? "");
   const [seat, setSeat] = useState(initial?.seat ?? "");
+  // people watching together, counting me; kept as text while typing
+  const [people, setPeople] = useState(String(Math.max(initial?.people ?? 1, 1)));
+  const withFriends = Number(people) > 1;
   const quarter = Math.ceil(month / 3);
 
   const input = useMemo<WatchInput>(() => {
@@ -111,6 +131,7 @@ export function WatchDialog({
       theater: inTheater ? theater.trim() : "",
       screen: inTheater ? screen.trim() : "",
       seat: inTheater ? seat.trim() : "",
+      people: Math.min(Math.max(Math.round(Number(people)) || 1, 1), 99),
     };
     switch (precision) {
       case "day": {
@@ -131,7 +152,7 @@ export function WatchDialog({
       default:
         return { precision, ...where };
     }
-  }, [precision, date, time, year, month, quarter, location, theater, screen, seat, initial]);
+  }, [precision, date, time, year, month, quarter, location, theater, screen, seat, people, initial]);
 
   const mut = useMutation({
     mutationFn: () => save(input),
@@ -282,6 +303,33 @@ export function WatchDialog({
             </div>
           </>
         )}
+
+        <div className="mt-4 text-xs text-ink-dim">和谁一起？</div>
+        <div className="flex items-center gap-2">
+          <div className="flex-1">
+            <Segmented
+              options={COMPANY}
+              value={withFriends ? "friends" : "alone"}
+              onChange={(v) => setPeople(v === "friends" ? (withFriends ? people : "2") : "1")}
+            />
+          </div>
+          {withFriends && (
+            <label className="mt-1.5 flex items-center gap-1.5 text-xs text-ink-muted">
+              共
+              <input
+                type="number"
+                min={2}
+                max={99}
+                value={people}
+                onChange={(e) => setPeople(e.target.value)}
+                onBlur={() => setPeople(String(Math.min(Math.max(Math.round(Number(people)) || 2, 2), 99)))}
+                aria-label="一起看的人数（包括自己）"
+                className="w-14 rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink outline-none focus:border-ink-dim"
+              />
+              人
+            </label>
+          )}
+        </div>
 
         {mut.error && <p className="mt-3 text-xs text-rose-300">保存失败：{String(mut.error)}</p>}
         <div className="mt-5 flex items-center justify-between gap-2">

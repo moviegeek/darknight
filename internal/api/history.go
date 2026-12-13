@@ -41,8 +41,9 @@ type historyItem struct {
 	WatchYear     int             `json:"watch_year"`      // calendar year of the latest viewing, 0 = unknown
 	LastWatch     model.WatchPlay `json:"last_watch"`      // the latest viewing; id 0 = no record yet
 	Plays         int             `json:"plays"`
-	InTheater     bool            `json:"in_theater"` // any viewing in a theater
-	AtHome        bool            `json:"at_home"`    // any viewing not in a theater (home or not recorded)
+	InTheater     bool            `json:"in_theater"`   // any viewing in a theater
+	AtHome        bool            `json:"at_home"`      // any viewing not in a theater (home or not recorded)
+	WithFriends   bool            `json:"with_friends"` // any viewing with more than one person
 
 	// best-file badges, in-library films only
 	FileCount      int    `json:"file_count"`
@@ -285,6 +286,7 @@ func (a *API) historyItemFrom(r *http.Request, e *store.HistoryEntry) historyIte
 		Plays:         e.Plays,
 		InTheater:     e.TheaterPlays > 0,
 		AtHome:        e.Plays > e.TheaterPlays,
+		WithFriends:   e.WithFriends,
 	}
 	if t := e.Trakt; t != nil {
 		it.TraktID = t.TraktID

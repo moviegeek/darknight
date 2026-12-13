@@ -82,27 +82,27 @@ func (c *Client) debug(msg string, args ...any) {
 // MovieDetails is the subset of /movie/{id} we persist. Append-To-Response
 // fills Credits and ExternalIDs in one request.
 type MovieDetails struct {
-	ID                  int64       `json:"id"`
-	IMDBID              string      `json:"imdb_id"`
-	Title               string      `json:"title"`
-	OriginalTitle       string      `json:"original_title"`
-	ReleaseDate         string      `json:"release_date"` // YYYY-MM-DD
-	Runtime             int         `json:"runtime"`
-	Overview            string      `json:"overview"`
-	PosterPath          string      `json:"poster_path"`
-	BackdropPath        string      `json:"backdrop_path"`
-	VoteAverage         float64     `json:"vote_average"`
-	VoteCount           int         `json:"vote_count"`
-	OriginalLanguage    string      `json:"original_language"`
-	OriginCountry       []string    `json:"origin_country"`
+	ID                  int64    `json:"id"`
+	IMDBID              string   `json:"imdb_id"`
+	Title               string   `json:"title"`
+	OriginalTitle       string   `json:"original_title"`
+	ReleaseDate         string   `json:"release_date"` // YYYY-MM-DD
+	Runtime             int      `json:"runtime"`
+	Overview            string   `json:"overview"`
+	PosterPath          string   `json:"poster_path"`
+	BackdropPath        string   `json:"backdrop_path"`
+	VoteAverage         float64  `json:"vote_average"`
+	VoteCount           int      `json:"vote_count"`
+	OriginalLanguage    string   `json:"original_language"`
+	OriginCountry       []string `json:"origin_country"`
 	ProductionCountries []struct {
 		ISO3166_1 string `json:"iso_3166_1"`
 		Name      string `json:"name"`
 	} `json:"production_countries"`
-	Genres              []Genre       `json:"genres"`
-	BelongsToCollection *Collection   `json:"belongs_to_collection"`
-	Credits             Credits       `json:"credits"`
-	ExternalIDs         ExternalIDs   `json:"external_ids"`
+	Genres              []Genre     `json:"genres"`
+	BelongsToCollection *Collection `json:"belongs_to_collection"`
+	Credits             Credits     `json:"credits"`
+	ExternalIDs         ExternalIDs `json:"external_ids"`
 }
 
 // Genre is a TMDB genre.
@@ -115,12 +115,12 @@ type Genre struct {
 // holds the member movies returned by /collection/{id} and is used to detect
 // which films of a collection are missing from the local library.
 type Collection struct {
-	ID           int64             `json:"id"`
-	Name         string            `json:"name"`
-	PosterPath   string            `json:"poster_path"`
-	BackdropPath string            `json:"backdrop_path"`
-	Overview     string            `json:"overview"`
-	Parts        []CollectionPart  `json:"parts"`
+	ID           int64            `json:"id"`
+	Name         string           `json:"name"`
+	PosterPath   string           `json:"poster_path"`
+	BackdropPath string           `json:"backdrop_path"`
+	Overview     string           `json:"overview"`
+	Parts        []CollectionPart `json:"parts"`
 }
 
 // CollectionPart is one member movie of a collection, as returned in the
@@ -143,19 +143,19 @@ type Credits struct {
 
 // CastMember is one actor in a movie.
 type CastMember struct {
-	ID         int64  `json:"id"`
-	Name       string `json:"name"`
-	Character  string `json:"character"`
-	Order      int    `json:"order"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Character   string `json:"character"`
+	Order       int    `json:"order"`
 	ProfilePath string `json:"profile_path"`
 }
 
 // CrewMember is one crew role. We keep Job to filter Directors / Writers.
 type CrewMember struct {
-	ID         int64  `json:"id"`
-	Name       string `json:"name"`
-	Job        string `json:"job"`
-	Department string `json:"department"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Job         string `json:"job"`
+	Department  string `json:"department"`
 	ProfilePath string `json:"profile_path"`
 }
 
@@ -169,14 +169,14 @@ type ExternalIDs struct {
 
 // SearchResult is one row of /search/movie.
 type SearchResult struct {
-	ID           int64   `json:"id"`
-	Title        string  `json:"title"`
-	OriginalTitle string `json:"original_title"`
-	ReleaseDate  string  `json:"release_date"`
-	Overview     string  `json:"overview"`
-	PosterPath   string  `json:"poster_path"`
-	VoteAverage  float64 `json:"vote_average"`
-	Popularity   float64 `json:"popularity"`
+	ID            int64   `json:"id"`
+	Title         string  `json:"title"`
+	OriginalTitle string  `json:"original_title"`
+	ReleaseDate   string  `json:"release_date"`
+	Overview      string  `json:"overview"`
+	PosterPath    string  `json:"poster_path"`
+	VoteAverage   float64 `json:"vote_average"`
+	Popularity    float64 `json:"popularity"`
 }
 
 // Year returns the release year parsed from ReleaseDate, or 0.

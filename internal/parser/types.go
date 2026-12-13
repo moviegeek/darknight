@@ -19,10 +19,10 @@ type Source string
 
 const (
 	SourceUnknown Source = ""
-	BluRay        Source = "BluRay"     // Blu-ray disc / rip (incl. "Blu-ray", "Bluray")
-	UHDBluRay     Source = "UHD BluRay" // UHD/4K Blu-ray (often appears as "UHD.BluRay")
+	BluRay        Source = "BluRay"      // Blu-ray disc / rip (incl. "Blu-ray", "Bluray")
+	UHDBluRay     Source = "UHD BluRay"  // UHD/4K Blu-ray (often appears as "UHD.BluRay")
 	BlurayDisk    Source = "Bluray Disk" // BDMV folder structure (original Blu-ray disc)
-	BDRip         Source = "BDRip"      // re-encode from a Blu-ray source
+	BDRip         Source = "BDRip"       // re-encode from a Blu-ray source
 	BRRip         Source = "BRRip"
 	WebDL         Source = "WebDL" // WEB-DL / WEBRip
 	HDTV          Source = "HDTV"
@@ -61,21 +61,21 @@ const (
 type AudioCodec string
 
 const (
-	AudioUnknown     AudioCodec = ""
-	DTS              AudioCodec = "DTS"
-	DTSHDMA          AudioCodec = "DTS-HD MA" // DTS-HD Master Audio
-	DTSX             AudioCodec = "DTS:X"
-	TrueHD           AudioCodec = "TrueHD"
-	Atmos            AudioCodec = "Atmos" // Dolby Atmos (usually a TrueHD/DD+ flag)
-	EAC3             AudioCodec = "E-AC-3" // Dolby Digital Plus (DD+)
-	AC3              AudioCodec = "AC-3"   // Dolby Digital (DD)
-	DDP              AudioCodec = "DD+"    // alias for E-AC-3 used in filenames
-	DD               AudioCodec = "DD"     // alias for AC-3 used in filenames
-	FLAC             AudioCodec = "FLAC"
-	AAC              AudioCodec = "AAC"
-	PCM              AudioCodec = "PCM"
-	LPCM             AudioCodec = "LPCM"
-	DolbyAtmos       AudioCodec = "Dolby Atmos"
+	AudioUnknown AudioCodec = ""
+	DTS          AudioCodec = "DTS"
+	DTSHDMA      AudioCodec = "DTS-HD MA" // DTS-HD Master Audio
+	DTSX         AudioCodec = "DTS:X"
+	TrueHD       AudioCodec = "TrueHD"
+	Atmos        AudioCodec = "Atmos"  // Dolby Atmos (usually a TrueHD/DD+ flag)
+	EAC3         AudioCodec = "E-AC-3" // Dolby Digital Plus (DD+)
+	AC3          AudioCodec = "AC-3"   // Dolby Digital (DD)
+	DDP          AudioCodec = "DD+"    // alias for E-AC-3 used in filenames
+	DD           AudioCodec = "DD"     // alias for AC-3 used in filenames
+	FLAC         AudioCodec = "FLAC"
+	AAC          AudioCodec = "AAC"
+	PCM          AudioCodec = "PCM"
+	LPCM         AudioCodec = "LPCM"
+	DolbyAtmos   AudioCodec = "Dolby Atmos"
 )
 
 // HDRMode is the high-dynamic-range mode, if any.
@@ -100,15 +100,15 @@ type FileMeta struct {
 	Resolution    Resolution // 1080p, 2160p, ...
 	VideoCodec    VideoCodec
 	AudioCodec    AudioCodec
-	AudioChannels string     // e.g. "5.1", "7.1", "2.0"; "" if unknown
-	HDR           HDRMode    // HDR10 / DV / ...
-	BitDepth      int        // 8 / 10 / 12; 0 if not stated
-	Edition       string     // "Directors Cut", "Extended Cut", "Criterion", "IMAX", ...
-	AudioCount    int        // number of audio tracks if stated (2Audio, 3Audio, TriAudio)
-	ReleaseGroup  string     // the group after the last '-'; "" if none
-	IsCollection  bool       // Anthology/Trilogy/Collection or a year range like "1979-1997"
-	Language      string     // regional/language tag if present (JPN, KOR, CEE, FRA, ...)
-	ExtraFiles    []string   // detected side files (e.g. ".chi.srt"); informational only
+	AudioChannels string   // e.g. "5.1", "7.1", "2.0"; "" if unknown
+	HDR           HDRMode  // HDR10 / DV / ...
+	BitDepth      int      // 8 / 10 / 12; 0 if not stated
+	Edition       string   // "Directors Cut", "Extended Cut", "Criterion", "IMAX", ...
+	AudioCount    int      // number of audio tracks if stated (2Audio, 3Audio, TriAudio)
+	ReleaseGroup  string   // the group after the last '-'; "" if none
+	IsCollection  bool     // Anthology/Trilogy/Collection or a year range like "1979-1997"
+	Language      string   // regional/language tag if present (JPN, KOR, CEE, FRA, ...)
+	ExtraFiles    []string // detected side files (e.g. ".chi.srt"); informational only
 }
 
 // HasHDR reports whether any HDR/Dolby Vision flag was detected.

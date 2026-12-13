@@ -15,8 +15,8 @@ import (
 // count as a corner badge.
 type CollectionWithCount struct {
 	model.Collection
-	MovieCount  int `json:"movie_count"`   // films of this collection on disk
-	TotalParts  int `json:"total_parts"`   // total films in the TMDB collection (0 if never refreshed)
+	MovieCount int `json:"movie_count"` // films of this collection on disk
+	TotalParts int `json:"total_parts"` // total films in the TMDB collection (0 if never refreshed)
 }
 
 // collectionColumns is the canonical column list for scanning a collections

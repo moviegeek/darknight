@@ -7,7 +7,7 @@ import type { HistoryItem } from "../api/types";
 import { cn, formatDuration, movieTitleLines } from "../lib/format";
 import { formatWatch } from "../lib/watch";
 import { CountryBadge, TechBadges } from "./MovieCard";
-import { LocationIcon, WatchDialog } from "./WatchDialog";
+import { FriendsIcon, LocationIcon, WatchDialog } from "./WatchDialog";
 
 // Where a not-in-library card links: the detail page when the film is still
 // indexed (file-less), otherwise the film's Trakt page (or TMDB as fallback).
@@ -130,6 +130,7 @@ export function HistoryCard({ item, size = 160 }: { item: HistoryItem; size?: nu
         >
           <span className="truncate">{formatWatch(last)}</span>
           <LocationIcon location={last.location} theater={last.theater} screen={last.screen} seat={last.seat} />
+          {item.with_friends && <FriendsIcon people={Math.max(last.people ?? 1, 2)} />}
         </div>
       </div>
     </>
