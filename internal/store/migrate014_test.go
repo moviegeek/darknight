@@ -23,7 +23,7 @@ func TestMigration014KeepsRecords(t *testing.T) {
 			has_time INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT 'manual',
 			created_at INTEGER NOT NULL DEFAULT 0);
 		INSERT INTO watch_history VALUES (3, 10, 1700000000, 1, 'trakt', 5), (9, 11, -494938800, 0, 'manual', 6);
-		DELETE FROM schema_migrations WHERE version = '014_watch_details.sql'`); err != nil {
+		DELETE FROM schema_migrations WHERE version IN ('014_watch_details.sql', '016_watch_seat.sql')`); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()

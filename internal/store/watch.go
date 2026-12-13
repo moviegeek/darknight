@@ -11,7 +11,7 @@ import (
 
 // playColumns lists the watch_history columns in scanPlay order.
 const playColumns = `h.id, h.movie_id, h.trakt_id, h.watched_at, h.has_time, h.precision,
-	h.period, h.location, h.theater, h.source, h.trakt_at, h.created_at`
+	h.period, h.location, h.theater, h.seat, h.source, h.trakt_at, h.created_at`
 
 // playOrder sorts the latest viewing first; unknown dates (0) go last, even
 // behind pre-1970 (negative) ones.
@@ -21,7 +21,7 @@ func scanPlay(row scanner) (model.WatchPlay, error) {
 	var p model.WatchPlay
 	var movieID, traktID, traktAt sql.NullInt64
 	err := row.Scan(&p.ID, &movieID, &traktID, &p.WatchedAt, &p.HasTime, &p.Precision,
-		&p.Period, &p.Location, &p.Theater, &p.Source, &traktAt, &p.CreatedAt)
+		&p.Period, &p.Location, &p.Theater, &p.Seat, &p.Source, &traktAt, &p.CreatedAt)
 	p.MovieID, p.TraktID = movieID.Int64, traktID.Int64
 	if traktAt.Valid {
 		p.TraktAt = &traktAt.Int64
@@ -56,10 +56,10 @@ func queryPlays(ctx context.Context, q querier, where string, args ...any) ([]mo
 func insertPlay(ctx context.Context, tx *sql.Tx, p *model.WatchPlay) error {
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO watch_history (movie_id, trakt_id, watched_at, has_time, precision, period,
-			location, theater, source, trakt_at, created_at)
-		VALUES (NULLIF(?, 0), NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			location, theater, seat, source, trakt_at, created_at)
+		VALUES (NULLIF(?, 0), NULLIF(?, 0), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.MovieID, p.TraktID, p.WatchedAt, p.HasTime, p.Precision, p.Period,
-		p.Location, p.Theater, p.Source, p.TraktAt, p.CreatedAt)
+		p.Location, p.Theater, p.Seat, p.Source, p.TraktAt, p.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("insert watch history: %w", err)
 	}
@@ -80,7 +80,7 @@ func undetailedPlay(at int64, source string) model.WatchPlay {
 func applyInput(p *model.WatchPlay, in WatchInput) {
 	p.WatchedAt, p.HasTime = in.WatchedAt, in.HasTime
 	p.Precision, p.Period = in.Precision, in.Period
-	p.Location, p.Theater = in.Location, in.Theater
+	p.Location, p.Theater, p.Seat = in.Location, in.Theater, in.Seat
 }
 
 // AddWatch records a manual viewing and marks the movie watched.
@@ -258,9 +258,9 @@ func (s *Store) UpdateWatch(ctx context.Context, film WatchedFilm, playID int64,
 	} else {
 		_, err = tx.ExecContext(ctx, `
 			UPDATE watch_history SET watched_at = ?, has_time = ?, precision = ?, period = ?,
-				location = ?, theater = ?, trakt_at = ?
+				location = ?, theater = ?, seat = ?, trakt_at = ?
 			WHERE id = ?`,
-			p.WatchedAt, p.HasTime, p.Precision, p.Period, p.Location, p.Theater, p.TraktAt, p.ID)
+			p.WatchedAt, p.HasTime, p.Precision, p.Period, p.Location, p.Theater, p.Seat, p.TraktAt, p.ID)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("update watch history: %w", err)

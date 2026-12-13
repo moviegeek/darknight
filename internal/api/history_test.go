@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -229,5 +230,33 @@ func TestHistoryUnknownDatesByRelease(t *testing.T) {
 		if s := strings.Join(got, ","); s != "Dated,New2010,Owned2003,Early2003,YearOnly1999" {
 			t.Errorf("%q: %s", qs, s)
 		}
+	}
+}
+
+// A film added by TMDB id (not in the library or on Trakt) gets a negative
+// key; its viewings must be editable like any other, seat included.
+func TestAddAndEditFilmOutsideTrakt(t *testing.T) {
+	_, srv := newApp(t)
+	send := func(method, path, body string) (int, map[string]any) {
+		t.Helper()
+		req, _ := http.NewRequest(method, srv.URL+"/api"+path, strings.NewReader(body))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var out map[string]any
+		_ = json.NewDecoder(res.Body).Decode(&out)
+		return res.StatusCode, out
+	}
+	c, p := send(http.MethodPost, "/history/watches",
+		`{"tmdb_id":14784,"title":"The Fall","year":2006,"watched_at":1764463500,"has_time":true,"location":"theater","theater":"Rex","seat":"G-11"}`)
+	if c != http.StatusCreated || p["trakt_id"] != float64(-14784) || p["seat"] != "G-11" {
+		t.Fatalf("add = %d %v", c, p)
+	}
+	path := fmt.Sprintf("/history/trakt/-14784/watches/%d", int64(p["id"].(float64)))
+	c, p = send(http.MethodPut, path, `{"watched_at":1764463500,"has_time":true,"location":"theater","theater":"Rex","seat":"H-1, H-2"}`)
+	if c != http.StatusOK || p["seat"] != "H-1, H-2" {
+		t.Fatalf("edit = %d %v", c, p)
 	}
 }

@@ -20,6 +20,7 @@ type watchReq struct {
 	Period    string `json:"period"`     // "2023-06" | "2023-Q2" | "2023"
 	Location  string `json:"location"`   // "" | home | theater
 	Theater   string `json:"theater"`    // optional, theater only
+	Seat      string `json:"seat"`       // optional, theater only: "G-11"
 }
 
 func decodeWatch(w http.ResponseWriter, r *http.Request) (in store.WatchInput, ok bool) {
@@ -109,7 +110,7 @@ func (a *API) updateWatch(w http.ResponseWriter, r *http.Request) {
 // {id} is its Trakt id.
 func (a *API) updateTraktWatch(w http.ResponseWriter, r *http.Request) {
 	id, err := parseInt64(r, "id")
-	if err != nil || id <= 0 {
+	if err != nil || id == 0 {
 		writeError(w, http.StatusBadRequest, "invalid trakt id")
 		return
 	}

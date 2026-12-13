@@ -230,7 +230,7 @@ audio_tracks / subtitles    genres / people / credits / collections
 | `period` | 非精确日期的已知部分：`2023-06` / `2023-Q2` / `2023`；`day` 和 `unknown` 为空 |
 | `watched_at` | 排序键：精确时间，或该时间段的最后一秒；0 = 未知 |
 | `has_time` | 1 = 知道具体钟点 |
-| `location` / `theater` | 空 / `home` / `theater`，以及可选的影院名称 |
+| `location` / `theater` / `seat` | 空 / `home` / `theater`，以及可选的影院名称和座位（如 `G-11`，多个座位用逗号分隔） |
 | `source` | `manual` / `trakt` |
 | `trakt_at` | 用户编辑过的 Trakt 记录保留的原始时间；重新导入或同步时据此识别，不覆盖也不重复添加 |
 

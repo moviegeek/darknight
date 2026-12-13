@@ -17,6 +17,7 @@ import (
 var ErrInvalidWatch = errors.New("invalid watch record")
 
 const maxTheaterName = 100 // characters
+const maxSeat = 50         // characters
 
 // WatchInput is the user-editable part of a watch record.
 type WatchInput struct {
@@ -26,6 +27,7 @@ type WatchInput struct {
 	Period    string // "2023-06" | "2023-Q2" | "2023", matching Precision
 	Location  string // "" | model.LocationHome | model.LocationTheater
 	Theater   string // LocationTheater only
+	Seat      string // LocationTheater only: "G-11", or "D-13, D-15"
 }
 
 var (
@@ -59,11 +61,15 @@ func (in *WatchInput) normalize() error {
 
 	switch in.Location {
 	case "", model.LocationHome:
-		in.Theater = ""
+		in.Theater, in.Seat = "", ""
 	case model.LocationTheater:
 		in.Theater = strings.Join(strings.Fields(in.Theater), " ")
 		if utf8.RuneCountInString(in.Theater) > maxTheaterName {
 			return fmt.Errorf("%w: theater name too long", ErrInvalidWatch)
+		}
+		in.Seat = strings.Join(strings.Fields(in.Seat), " ")
+		if utf8.RuneCountInString(in.Seat) > maxSeat {
+			return fmt.Errorf("%w: seat too long", ErrInvalidWatch)
 		}
 	default:
 		return fmt.Errorf("%w: location %q", ErrInvalidWatch, in.Location)

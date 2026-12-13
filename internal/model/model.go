@@ -227,6 +227,7 @@ type WatchPlay struct {
 	Period    string `json:"period"`             // "2023-06" | "2023-Q2" | "2023"; "" for day and unknown
 	Location  string `json:"location"`           // "" | home | theater
 	Theater   string `json:"theater"`            // theater name, optional
+	Seat      string `json:"seat"`               // theater seat(s), optional: "G-11"
 	Source    string `json:"source"`             // manual | trakt | status
 	CreatedAt int64  `json:"created_at"`
 

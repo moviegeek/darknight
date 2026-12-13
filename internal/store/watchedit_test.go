@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -299,4 +300,28 @@ func TestAddWatchForFilmsOutsideLibrary(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("import with it", 7000)
+}
+
+// The seat goes with a theater viewing only.
+func TestWatchSeat(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	id := seedMovie(t, s, model.Movie{Title: "Seat", TMDBID: 1})
+	p, err := s.AddWatch(ctx, id, store.WatchInput{WatchedAt: local(2026, 7, 12, 13), HasTime: true,
+		Location: "theater", Theater: "Hibiya", Seat: "  G-11  "})
+	if err != nil || p.Seat != "G-11" {
+		t.Fatalf("add: %+v err=%v", p, err)
+	}
+	plays, err := s.ListWatchHistory(ctx, id)
+	if err != nil || len(plays) != 1 || plays[0].Seat != "G-11" {
+		t.Fatalf("list: %+v err=%v", plays, err)
+	}
+	p, err = s.UpdateWatch(ctx, store.WatchedFilm{MovieID: id}, p.ID,
+		store.WatchInput{WatchedAt: p.WatchedAt, HasTime: true, Location: "home", Seat: "G-11"})
+	if err != nil || p.Seat != "" {
+		t.Fatalf("home keeps no seat: %+v err=%v", p, err)
+	}
+	if _, err := s.AddWatch(ctx, id, store.WatchInput{Location: "theater", Seat: strings.Repeat("x", 51)}); err == nil {
+		t.Fatal("overlong seat accepted")
+	}
 }

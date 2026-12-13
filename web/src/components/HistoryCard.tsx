@@ -126,10 +126,10 @@ export function HistoryCard({ item, size = 160 }: { item: HistoryItem; size?: nu
         {/* pr-6 leaves room for the edit button laid over this row */}
         <div
           className="mt-1 flex items-center gap-1.5 pr-6 text-[11px] text-ink-dim"
-          title={"最近一次观看" + (last.theater ? ` · ${last.theater}` : "")}
+          title={"最近一次观看" + (last.theater ? ` · ${last.theater}` : "") + (last.seat ? ` · 座位 ${last.seat}` : "")}
         >
           <span className="truncate">{formatWatch(last)}</span>
-          <LocationIcon location={last.location} theater={last.theater} />
+          <LocationIcon location={last.location} theater={last.theater} seat={last.seat} />
         </div>
       </div>
     </>
