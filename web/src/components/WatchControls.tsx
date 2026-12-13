@@ -62,9 +62,11 @@ export function WatchControls({ movie }: { movie: MovieDetail }) {
                 className="group flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs text-ink-muted hover:bg-bg-hover hover:text-ink"
               >
                 <span className="shrink-0">{formatWatch(p, true)}</span>
-                <LocationIcon location={p.location} theater={p.theater} seat={p.seat} />
+                <LocationIcon location={p.location} theater={p.theater} screen={p.screen} seat={p.seat} />
                 {p.theater && <span className="truncate text-ink-dim">{p.theater}</span>}
-                {p.seat && <span className="shrink-0 text-ink-dim">{p.seat}</span>}
+                {(p.screen || p.seat) && (
+                  <span className="shrink-0 text-ink-dim">{[p.screen, p.seat].filter(Boolean).join(" · ")}</span>
+                )}
                 <Pencil className="ml-auto h-3 w-3 shrink-0 text-ink-dim group-hover:text-accent" />
               </button>
             </li>

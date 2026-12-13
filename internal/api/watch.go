@@ -20,6 +20,7 @@ type watchReq struct {
 	Period    string `json:"period"`     // "2023-06" | "2023-Q2" | "2023"
 	Location  string `json:"location"`   // "" | home | theater
 	Theater   string `json:"theater"`    // optional, theater only
+	Screen    string `json:"screen"`     // optional, theater only: "Screen 10"
 	Seat      string `json:"seat"`       // optional, theater only: "G-11"
 }
 

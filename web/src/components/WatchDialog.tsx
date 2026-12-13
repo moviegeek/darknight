@@ -28,17 +28,19 @@ const MAX_SUGGESTIONS = 6;
 export function LocationIcon({
   location,
   theater,
+  screen,
   seat,
   className,
 }: {
   location: WatchLocation;
   theater?: string;
+  screen?: string;
   seat?: string;
   className?: string;
 }) {
   if (!location) return null;
   const Icon = location === "home" ? Home : Popcorn;
-  const where = [theater, seat && `座位 ${seat}`].filter(Boolean).join(" · ");
+  const where = [theater, screen, seat && `座位 ${seat}`].filter(Boolean).join(" · ");
   const label = location === "home" ? "在家观看" : where ? `影院：${where}` : "影院观看";
   return (
     <span title={label} aria-label={label} role="img" className="shrink-0">
@@ -98,12 +100,18 @@ export function WatchDialog({
   const [month, setMonth] = useState(startMonth);
   const [location, setLocation] = useState<WatchLocation>(initial?.location ?? "");
   const [theater, setTheater] = useState(initial?.theater ?? "");
+  const [screen, setScreen] = useState(initial?.screen ?? "");
   const [seat, setSeat] = useState(initial?.seat ?? "");
   const quarter = Math.ceil(month / 3);
 
   const input = useMemo<WatchInput>(() => {
     const inTheater = location === "theater";
-    const where = { location, theater: inTheater ? theater.trim() : "", seat: inTheater ? seat.trim() : "" };
+    const where = {
+      location,
+      theater: inTheater ? theater.trim() : "",
+      screen: inTheater ? screen.trim() : "",
+      seat: inTheater ? seat.trim() : "",
+    };
     switch (precision) {
       case "day": {
         const unix = toUnix(date, time);
@@ -123,7 +131,7 @@ export function WatchDialog({
       default:
         return { precision, ...where };
     }
-  }, [precision, date, time, year, month, quarter, location, theater, seat, initial]);
+  }, [precision, date, time, year, month, quarter, location, theater, screen, seat, initial]);
 
   const mut = useMutation({
     mutationFn: () => save(input),
@@ -252,15 +260,26 @@ export function WatchDialog({
         {location === "theater" && (
           <>
             <TheaterInput value={theater} onChange={setTheater} />
-            <input
-              value={seat}
-              onChange={(e) => setSeat(e.target.value)}
-              placeholder="座位（可选），如 G-11"
-              aria-label="座位"
-              maxLength={50}
-              autoComplete="off"
-              className="mt-2 w-full rounded-md border border-border bg-bg px-3 py-1.5 text-sm text-ink outline-none placeholder:text-ink-dim focus:border-ink-dim"
-            />
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <input
+                value={screen}
+                onChange={(e) => setScreen(e.target.value)}
+                placeholder="影厅（可选），如 Screen 10"
+                aria-label="影厅"
+                maxLength={50}
+                autoComplete="off"
+                className="w-full rounded-md border border-border bg-bg px-3 py-1.5 text-sm text-ink outline-none placeholder:text-ink-dim focus:border-ink-dim"
+              />
+              <input
+                value={seat}
+                onChange={(e) => setSeat(e.target.value)}
+                placeholder="座位（可选），如 G-11"
+                aria-label="座位"
+                maxLength={50}
+                autoComplete="off"
+                className="w-full rounded-md border border-border bg-bg px-3 py-1.5 text-sm text-ink outline-none placeholder:text-ink-dim focus:border-ink-dim"
+              />
+            </div>
           </>
         )}
 

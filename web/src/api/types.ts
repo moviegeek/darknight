@@ -101,6 +101,7 @@ export interface WatchPlay {
   period: string; // "2023-06" | "2023-Q2" | "2023"; "" for day and unknown
   location: WatchLocation;
   theater: string;
+  screen: string; // theater screen, "Screen 10"
   seat: string; // theater seat(s), "G-11"
   source: string; // manual | trakt | status
   created_at: number;
@@ -115,6 +116,7 @@ export interface WatchInput {
   period?: string;
   location: WatchLocation;
   theater: string;
+  screen: string;
   seat: string;
 }
 

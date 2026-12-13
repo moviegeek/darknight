@@ -57,7 +57,7 @@ Single binary, single database file, no external services.
   dashed outline marked "未收藏" and link out to Trakt.
 - **Flexible watch records** - a viewing can be dated by day, month, quarter,
   year, or "don't remember", and optionally say where: at home or in a theater
-  (with the theater's name, suggested from earlier entries, and the seat). Imprecise dates
+  (with the theater's name, suggested from earlier entries, and the screen and seat). Imprecise dates
   sort as the end of their period. Every record is editable, from the detail
   page or the history page's pencil button; edits to Trakt records survive
   later imports and syncs.
@@ -163,7 +163,7 @@ GET    /movies/{id}/files/{fid}    # includes audio_tracks + subtitles
 GET    /collections
 
 GET    /movies/{id}/watches        # every viewing, latest first
-POST   /movies/{id}/watches        {precision, watched_at, has_time, period, location, theater, seat}
+POST   /movies/{id}/watches        {precision, watched_at, has_time, period, location, theater, screen, seat}
 PUT    /movies/{id}/watches/{wid}  # same body; wid 0 = a Trakt mark without a record yet
 DELETE /movies/{id}/watches/{wid}  # wid "latest" = the latest viewing
 GET    /history?sort=&desc=&q=&scope=&country=&runtime_bucket=&watch_year=&rewatched=

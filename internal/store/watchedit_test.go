@@ -308,8 +308,8 @@ func TestWatchSeat(t *testing.T) {
 	s := newTestStore(t)
 	id := seedMovie(t, s, model.Movie{Title: "Seat", TMDBID: 1})
 	p, err := s.AddWatch(ctx, id, store.WatchInput{WatchedAt: local(2026, 7, 12, 13), HasTime: true,
-		Location: "theater", Theater: "Hibiya", Seat: "  G-11  "})
-	if err != nil || p.Seat != "G-11" {
+		Location: "theater", Theater: "Hibiya", Screen: " Screen  5 ", Seat: "  G-11  "})
+	if err != nil || p.Seat != "G-11" || p.Screen != "Screen 5" {
 		t.Fatalf("add: %+v err=%v", p, err)
 	}
 	plays, err := s.ListWatchHistory(ctx, id)
@@ -318,7 +318,7 @@ func TestWatchSeat(t *testing.T) {
 	}
 	p, err = s.UpdateWatch(ctx, store.WatchedFilm{MovieID: id}, p.ID,
 		store.WatchInput{WatchedAt: p.WatchedAt, HasTime: true, Location: "home", Seat: "G-11"})
-	if err != nil || p.Seat != "" {
+	if err != nil || p.Seat != "" || p.Screen != "" {
 		t.Fatalf("home keeps no seat: %+v err=%v", p, err)
 	}
 	if _, err := s.AddWatch(ctx, id, store.WatchInput{Location: "theater", Seat: strings.Repeat("x", 51)}); err == nil {
