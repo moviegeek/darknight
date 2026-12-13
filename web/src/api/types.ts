@@ -86,15 +86,40 @@ export interface CollectionPart {
   local_movie_id: number | null;
 }
 
-// One viewing of a movie. id=0 with source="status" is a synthetic entry for
-// Trakt-synced watches that have no watch_history rows yet.
+// How much of a viewing's date is known, and where it was watched.
+export type WatchPrecision = "day" | "month" | "quarter" | "year" | "unknown";
+export type WatchLocation = "" | "home" | "theater";
+
+// One viewing of a film. id=0 is a viewing without a record of its own yet
+// (a Trakt mark); editing it creates the record.
 export interface WatchPlay {
   id: number;
-  movie_id: number;
-  watched_at: number; // unix seconds
+  movie_id: number; // 0 = film not in the local index
+  watched_at: number; // unix seconds; end of the period when imprecise, 0 = unknown
   has_time: boolean;
+  precision: WatchPrecision;
+  period: string; // "2023-06" | "2023-Q2" | "2023"; "" for day and unknown
+  location: WatchLocation;
+  theater: string;
+  screen: string; // theater screen, "Screen 10"
+  seat: string; // theater seat(s), "G-11"
+  people: number; // people watching together, counting me: 1 = alone
   source: string; // manual | trakt | status
   created_at: number;
+}
+
+// The editable part of a WatchPlay. watched_at / has_time go with the day
+// precision, period with month, quarter and year.
+export interface WatchInput {
+  precision: WatchPrecision;
+  watched_at?: number;
+  has_time?: boolean;
+  period?: string;
+  location: WatchLocation;
+  theater: string;
+  screen: string;
+  seat: string;
+  people: number;
 }
 
 // MovieDetail is the response shape of GET /api/movies/:id - a Movie plus the
@@ -388,7 +413,12 @@ export interface HistoryItem {
   country: string;
   countries: string;
   last_watched_at: number; // unix seconds, 0 = unknown
+  watch_year: number; // calendar year of the latest viewing, 0 = unknown
+  last_watch: WatchPlay; // the latest viewing
   plays: number;
+  in_theater: boolean; // any viewing in a theater
+  at_home: boolean; // any viewing not in a theater (home or not recorded)
+  with_friends: boolean; // any viewing with more than one person
   file_count: number;
   best_resolution: string;
   best_hdr: string;
@@ -398,11 +428,14 @@ export interface HistoryItem {
 
 export type HistorySort = "last_watched" | "title" | "year" | "vote_average" | "runtime" | "plays";
 export type HistoryScope = "all" | "library" | "missing";
+// where any of a film's viewings happened; "" = no filter
+export type HistoryLocation = "" | "theater" | "home";
 
 export interface HistoryQuery {
   sort: HistorySort;
   desc: boolean;
   scope: HistoryScope;
+  location?: HistoryLocation;
   q?: string;
   country?: string; // comma-separated ISO codes, any-of
   runtime_bucket?: string; // "0-1" | "1-2" | "2-3" | "3-inf"
@@ -413,6 +446,7 @@ export interface HistoryQuery {
 // Per-chip counts: how many films a chip would show given the other filters.
 export interface HistoryFacets {
   scope: Record<HistoryScope, number>;
+  location: Record<"all" | "theater" | "home", number>;
   country: Record<string, number>;
   runtime: Record<string, number>;
   watch_year: Record<string, number>;

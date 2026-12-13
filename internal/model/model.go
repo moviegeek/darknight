@@ -199,14 +199,43 @@ type WatchStatus struct {
 	UpdatedAt    int64   `json:"updated_at"`
 }
 
-// WatchPlay is one viewing of a movie (manual mark or backfilled from status).
+// Watch-date precisions (watch_history.precision): how much of the date of a
+// viewing is known.
+const (
+	PrecisionDay     = "day"
+	PrecisionMonth   = "month"
+	PrecisionQuarter = "quarter"
+	PrecisionYear    = "year"
+	PrecisionUnknown = "unknown"
+)
+
+// Watch locations (watch_history.location); "" = not recorded.
+const (
+	LocationHome    = "home"
+	LocationTheater = "theater"
+)
+
+// WatchPlay is one viewing of a film (manual mark, Trakt import, or derived
+// from a status-only mark: ID 0).
 type WatchPlay struct {
 	ID        int64  `json:"id"`
-	MovieID   int64  `json:"movie_id"`
-	WatchedAt int64  `json:"watched_at"` // unix seconds
-	HasTime   bool   `json:"has_time"`   // false = date only
-	Source    string `json:"source"`     // manual | trakt | status
+	MovieID   int64  `json:"movie_id"`           // 0 = film not in the local index
+	TraktID   int64  `json:"trakt_id,omitempty"` // set when it was recorded without a movie
+	WatchedAt int64  `json:"watched_at"`         // unix seconds; end of the period when imprecise, 0 = unknown
+	HasTime   bool   `json:"has_time"`           // false = date only
+	Precision string `json:"precision"`          // day | month | quarter | year | unknown
+	Period    string `json:"period"`             // "2023-06" | "2023-Q2" | "2023"; "" for day and unknown
+	Location  string `json:"location"`           // "" | home | theater
+	Theater   string `json:"theater"`            // theater name, optional
+	Screen    string `json:"screen"`             // theater screen, optional: "Screen 10"
+	Seat      string `json:"seat"`               // theater seat(s), optional: "G-11"
+	People    int    `json:"people"`             // people watching together, counting me: 1 = alone
+	Source    string `json:"source"`             // manual | trakt | status
 	CreatedAt int64  `json:"created_at"`
+
+	// TraktAt is Trakt's own timestamp of a Trakt record the user has edited
+	// (nil = not edited, or not from Trakt).
+	TraktAt *int64 `json:"-"`
 }
 
 // UserCollection is a user-curated themed album of movies.

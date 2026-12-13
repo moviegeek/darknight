@@ -14,39 +14,39 @@ import (
 
 // Result is the parsed ffprobe output we use.
 type Result struct {
-	Format   Format   `json:"format"`
-	Streams  []Stream `json:"streams"`
+	Format  Format   `json:"format"`
+	Streams []Stream `json:"streams"`
 }
 
 // Format is the container-level info.
 type Format struct {
-	Filename     string `json:"filename"`
-	FormatName   string `json:"format_name"`   // e.g. "matroska,webm"
-	FormatLong   string `json:"format_long_name"`
-	Duration     string `json:"duration"`      // seconds, as a string
-	BitRate      string `json:"bit_rate"`      // bits/sec, as a string
-	Size         string `json:"size"`          // bytes, as a string
-	Tags         Tags   `json:"tags"`
+	Filename   string `json:"filename"`
+	FormatName string `json:"format_name"` // e.g. "matroska,webm"
+	FormatLong string `json:"format_long_name"`
+	Duration   string `json:"duration"` // seconds, as a string
+	BitRate    string `json:"bit_rate"` // bits/sec, as a string
+	Size       string `json:"size"`     // bytes, as a string
+	Tags       Tags   `json:"tags"`
 }
 
 // Stream is one elementary stream (video / audio / subtitle).
 type Stream struct {
-	Index          int    `json:"index"`
-	CodecType      string `json:"codec_type"`     // video | audio | subtitle | data
-	CodecName      string `json:"codec_name"`     // h264, hevc, ac3, ...
-	Profile        string `json:"profile"`
-	Width          int    `json:"width"`
-	Height         int    `json:"height"`
-	PixFmt         string `json:"pix_fmt"`
-	AvgFrameRate   string `json:"avg_frame_rate"` // fraction string like "24000/1001"
-	RFrameRate     string `json:"r_frame_rate"`
-	Channels       int    `json:"channels"`
-	ChannelLayout  string `json:"channel_layout"`
-	SampleRate     string `json:"sample_rate"`
-	Duration       string `json:"duration"`
-	BitRate        string `json:"bit_rate"`
-	Disposition    Disposition `json:"disposition"`
-	Tags           Tags   `json:"tags"`
+	Index         int         `json:"index"`
+	CodecType     string      `json:"codec_type"` // video | audio | subtitle | data
+	CodecName     string      `json:"codec_name"` // h264, hevc, ac3, ...
+	Profile       string      `json:"profile"`
+	Width         int         `json:"width"`
+	Height        int         `json:"height"`
+	PixFmt        string      `json:"pix_fmt"`
+	AvgFrameRate  string      `json:"avg_frame_rate"` // fraction string like "24000/1001"
+	RFrameRate    string      `json:"r_frame_rate"`
+	Channels      int         `json:"channels"`
+	ChannelLayout string      `json:"channel_layout"`
+	SampleRate    string      `json:"sample_rate"`
+	Duration      string      `json:"duration"`
+	BitRate       string      `json:"bit_rate"`
+	Disposition   Disposition `json:"disposition"`
+	Tags          Tags        `json:"tags"`
 	// Side data carries Dolby Vision / HDR10+ metadata as a list of objects.
 	// Values are RawMessage because side_data_type is a string in Matroska
 	// ("DOVI configuration record") but a numeric enum in MPEG-TS (e.g. 190);
@@ -56,12 +56,12 @@ type Stream struct {
 
 // Disposition holds stream disposition flags.
 type Disposition struct {
-	Default     int `json:"default"`
-	Dub         int `json:"dub"`
-	Original    int `json:"original"`
-	Comment     int `json:"comment"`
-	Lyrics      int `json:"lyrics"`
-	Forced      int `json:"forced"`
+	Default         int `json:"default"`
+	Dub             int `json:"dub"`
+	Original        int `json:"original"`
+	Comment         int `json:"comment"`
+	Lyrics          int `json:"lyrics"`
+	Forced          int `json:"forced"`
 	HearingImpaired int `json:"hearing_impaired"`
 }
 

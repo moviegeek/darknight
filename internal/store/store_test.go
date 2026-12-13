@@ -229,7 +229,7 @@ func TestMovieFileUpsertAndTracks(t *testing.T) {
 		FileSize: 30_000_000_000, FileModified: time.Now().Unix(),
 		Source: "UHD BluRay", Resolution: "2160p", VideoCodec: "x265",
 		AudioCodec: "DTS-HD MA", AudioChannels: "7.1", HDR: "HDR10", BitDepth: 10,
-		RawName: "Casino.1995.UHD.BluRay.2160p.10bit.HDR.DTS-X.7.1.x265-beAst",
+		RawName:      "Casino.1995.UHD.BluRay.2160p.10bit.HDR.DTS-X.7.1.x265-beAst",
 		ReleaseGroup: "beAst", DurationSec: 10620, Width: 3840, Height: 2160,
 	}
 	if err := s.UpsertMovieFile(ctx, mf); err != nil {

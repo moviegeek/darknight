@@ -1,10 +1,13 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ExternalLink, Eye } from "lucide-react";
+import { Check, ExternalLink, Pencil } from "lucide-react";
 
-import { tmdbImage } from "../api/client";
+import { tmdbImage, updateWatch } from "../api/client";
 import type { HistoryItem } from "../api/types";
 import { cn, formatDuration, movieTitleLines } from "../lib/format";
+import { formatWatch } from "../lib/watch";
 import { CountryBadge, TechBadges } from "./MovieCard";
+import { FriendsIcon, LocationIcon, WatchDialog } from "./WatchDialog";
 
 // Where a not-in-library card links: the detail page when the film is still
 // indexed (file-less), otherwise the film's Trakt page (or TMDB as fallback).
@@ -14,14 +17,6 @@ function externalUrl(it: HistoryItem): string {
   return "";
 }
 
-function formatWatchDate(unix: number): string {
-  if (!unix) return "时间未知";
-  const d = new Date(unix * 1000);
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
-
 // HistoryCard is a watched film on the history page. The two states are
 // meant to read apart at a glance:
 //   in library  - full-colour poster, solid card with an emerald ring and an
@@ -29,11 +24,16 @@ function formatWatchDate(unix: number): string {
 //   not in it   - the same full-colour poster (it must stay recognizable),
 //                 but an unfilled card in a dashed outline, a hollow dashed
 //                 "未收藏" badge and no tech badges; opens Trakt.
+//
+// Date, location and edit button all concern the latest viewing; "×3" counts
+// them all.
 export function HistoryCard({ item, size = 160 }: { item: HistoryItem; size?: number }) {
   const owned = item.in_library;
   const poster = tmdbImage(item.poster_path, "w500");
   const { primary, secondary } = movieTitleLines(item);
   const ext = item.movie_id ? "" : externalUrl(item);
+  const last = item.last_watch;
+  const [editing, setEditing] = useState(false);
 
   const body = (
     <>
@@ -87,11 +87,10 @@ export function HistoryCard({ item, size = 160 }: { item: HistoryItem; size?: nu
         {item.plays > 1 && (
           <div className="absolute bottom-2 right-2">
             <span
-              className="badge gap-0.5 bg-black/70 text-ink"
+              className="badge bg-black/70 normal-case text-ink"
               title={`看过 ${item.plays} 次`}
             >
-              <Eye className="h-3 w-3" />
-              {item.plays}
+              ×{item.plays}
             </span>
           </div>
         )}
@@ -124,37 +123,59 @@ export function HistoryCard({ item, size = 160 }: { item: HistoryItem; size?: nu
           )}
           <CountryBadge movie={item} />
         </div>
-        <div className="mt-1 text-[11px] text-ink-dim" title="最近一次观看">
-          看过 · {formatWatchDate(item.last_watched_at)}
+        {/* pr-6 leaves room for the edit button laid over this row */}
+        <div
+          className="mt-1 flex items-center gap-1.5 pr-6 text-[11px] text-ink-dim"
+          title={"最近一次观看" + (last.theater ? ` · ${last.theater}` : "") + (last.screen ? ` · ${last.screen}` : "") + (last.seat ? ` · 座位 ${last.seat}` : "")}
+        >
+          <span className="truncate">{formatWatch(last)}</span>
+          <LocationIcon location={last.location} theater={last.theater} screen={last.screen} seat={last.seat} />
+          {item.with_friends && <FriendsIcon people={Math.max(last.people ?? 1, 2)} />}
         </div>
       </div>
     </>
   );
 
   const cls = cn(
-    "group block overflow-hidden rounded-lg transition",
+    "group block h-full overflow-hidden rounded-lg transition",
     owned
       ? "bg-bg-card ring-1 ring-emerald-500/40 hover:bg-bg-hover hover:ring-emerald-400/70"
       : "border border-dashed border-slate-500/70 bg-transparent hover:border-slate-300 hover:bg-bg-card/60"
   );
 
-  if (item.movie_id) {
-    return (
-      <Link to={`/movie/${item.movie_id}`} className={cls} style={{ maxWidth: size }}>
-        {body}
-      </Link>
-    );
-  }
-  if (ext) {
-    return (
-      <a href={ext} target="_blank" rel="noreferrer" className={cls} style={{ maxWidth: size }} title="在 Trakt 上查看">
-        {body}
-      </a>
-    );
-  }
-  return (
-    <div className={cls} style={{ maxWidth: size }}>
+  const card = item.movie_id ? (
+    <Link to={`/movie/${item.movie_id}`} className={cls}>
       {body}
+    </Link>
+  ) : ext ? (
+    <a href={ext} target="_blank" rel="noreferrer" className={cls} title="在 Trakt 上查看">
+      {body}
+    </a>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
+
+  return (
+    <div className="relative" style={{ maxWidth: size }}>
+      {card}
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        title="编辑观看日期和地点"
+        aria-label={`编辑观看记录：${primary}`}
+        className="absolute bottom-1.5 right-1.5 rounded p-1 text-ink-dim hover:bg-bg-hover hover:text-accent"
+      >
+        <Pencil className="h-3 w-3" />
+      </button>
+      {editing && (
+        <WatchDialog
+          title="编辑观看记录"
+          subtitle={primary}
+          initial={last}
+          save={(input) => updateWatch(item, last.id, input)}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </div>
   );
 }

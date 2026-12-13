@@ -93,7 +93,8 @@ type WatchedMark struct {
 // MarkWatched applies union-semantics upserts: Trakt may mark a movie watched
 // and advance last_played_at, but never clears a local watched row and never
 // touches progress or rating. Movies already watched locally with a newer
-// timestamp keep theirs. The batch runs in one transaction.
+// timestamp keep theirs, as do movies whose record of that viewing the user
+// has edited (watch_history.trakt_at). The batch runs in one transaction.
 func (s *Store) MarkWatched(ctx context.Context, marks []WatchedMark) error {
 	if len(marks) == 0 {
 		return nil
@@ -109,7 +110,11 @@ func (s *Store) MarkWatched(ctx context.Context, marks []WatchedMark) error {
 		VALUES (?, 'watched', 0, ?, 0, ?)
 		ON CONFLICT(movie_id) DO UPDATE SET
 			status = 'watched',
-			last_played_at = MAX(watch_status.last_played_at, excluded.last_played_at),
+			last_played_at = CASE
+				WHEN EXISTS (SELECT 1 FROM watch_history h
+					WHERE h.movie_id = excluded.movie_id AND h.trakt_at >= excluded.last_played_at)
+				THEN watch_status.last_played_at
+				ELSE MAX(watch_status.last_played_at, excluded.last_played_at) END,
 			updated_at = excluded.updated_at`)
 	if err != nil {
 		return fmt.Errorf("mark watched prepare: %w", err)

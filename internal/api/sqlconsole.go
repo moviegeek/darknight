@@ -99,11 +99,11 @@ type execSQLReq struct {
 // and Rows are populated; for exec statements, RowsAffected / LastInsertID are
 // populated. DurationMs is always set.
 type sqlResult struct {
-	Columns      []string   `json:"columns"`
-	Rows         [][]any    `json:"rows"`
-	RowsAffected int64      `json:"rows_affected"`
-	LastInsertID int64      `json:"last_insert_id,omitempty"`
-	DurationMs   int64      `json:"duration_ms"`
+	Columns      []string `json:"columns"`
+	Rows         [][]any  `json:"rows"`
+	RowsAffected int64    `json:"rows_affected"`
+	LastInsertID int64    `json:"last_insert_id,omitempty"`
+	DurationMs   int64    `json:"duration_ms"`
 }
 
 // execSQL runs a single SQL statement. When write is false, only read-only
