@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, Home, Popcorn, Search } from "lucide-react";
 
 import { listHistory } from "../api/client";
-import type { HistoryItem, HistoryScope, HistorySort } from "../api/types";
+import type { HistoryItem, HistoryLocation, HistoryScope, HistorySort } from "../api/types";
 import { CardSizeSlider } from "../components/CardSizeSlider";
 import { HistoryCard } from "../components/HistoryCard";
 import { HistoryFilterPanel } from "../components/HistoryFilterPanel";
@@ -27,6 +27,14 @@ const SCOPES: Array<{ value: HistoryScope; label: string; hint: string }> = [
   { value: "all", label: "全部", hint: "所有看过的电影" },
   { value: "library", label: "在库", hint: "资料库里有文件的电影" },
   { value: "missing", label: "未收藏", hint: "看过，但资料库里没有文件" },
+];
+
+// Where any of a film's viewings happened. A viewing with no location
+// recorded counts as home.
+const LOCATIONS: Array<{ value: HistoryLocation; label: string; hint: string }> = [
+  { value: "", label: "全部", hint: "不按观看地点筛选" },
+  { value: "theater", label: "影院", hint: "至少有一次在影院看" },
+  { value: "home", label: "在家", hint: "至少有一次不在影院看（包括没填地点的）" },
 ];
 
 export default function HistoryPage() {
@@ -111,6 +119,31 @@ export default function HistoryPage() {
                 )}
               </button>
             ))}
+          </div>
+
+          <div className="flex rounded-md border border-border bg-bg-panel p-0.5 text-xs" aria-label="观看地点">
+            {LOCATIONS.map((l) => {
+              const active = (query.location ?? "") === l.value;
+              const n = facets?.location?.[l.value || "all"];
+              return (
+                <button
+                  key={l.value || "all"}
+                  type="button"
+                  title={l.hint}
+                  aria-pressed={active}
+                  onClick={() => setQuery({ ...query, location: l.value })}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded px-3 py-1 transition",
+                    active ? "bg-bg-card text-ink" : "text-ink-muted hover:text-ink",
+                  )}
+                >
+                  {l.value === "theater" && <Popcorn className="h-3 w-3" />}
+                  {l.value === "home" && <Home className="h-3 w-3" />}
+                  {l.label}
+                  {n !== undefined && <span className="text-ink-dim">{n}</span>}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

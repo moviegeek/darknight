@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ type historyResp struct {
 	} `json:"items"`
 	Facets struct {
 		Scope     map[string]int `json:"scope"`
+		Location  map[string]int `json:"location"`
 		Country   map[string]int `json:"country"`
 		Runtime   map[string]int `json:"runtime"`
 		WatchYear map[string]int `json:"watch_year"`
@@ -258,5 +260,67 @@ func TestAddAndEditFilmOutsideTrakt(t *testing.T) {
 	c, p = send(http.MethodPut, path, `{"watched_at":1764463500,"has_time":true,"location":"theater","theater":"Rex","seat":"H-1, H-2"}`)
 	if c != http.StatusOK || p["seat"] != "H-1, H-2" {
 		t.Fatalf("edit = %d %v", c, p)
+	}
+}
+
+// location=theater keeps films with any viewing in a theater; location=home
+// those with any other viewing, including ones with no location recorded.
+func TestHistoryLocationFilter(t *testing.T) {
+	st, srv := newApp(t)
+	ctx := context.Background()
+	at := func(d int) int64 { return time.Date(2024, 5, d, 20, 0, 0, 0, time.Local).Unix() }
+	if err := st.ReplaceTraktWatched(ctx, []store.TraktWatched{
+		{TraktID: 1, Title: "Both", Plays: 1, LastWatchedAt: at(1)},
+		{TraktID: 2, Title: "Cinema", Plays: 1, LastWatchedAt: at(2)},
+		{TraktID: 3, Title: "Sofa", Plays: 1, LastWatchedAt: at(3)},
+		{TraktID: 4, Title: "Unsaid", Plays: 1, LastWatchedAt: at(4)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	add := func(id int64, d int, loc string) {
+		t.Helper()
+		if _, err := st.AddFilmWatch(ctx, store.WatchedFilm{TraktID: id},
+			store.WatchInput{WatchedAt: at(d), Location: loc}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(1, 1, "theater") // the viewing Trakt logged
+	add(1, 11, "home")
+	add(2, 2, "theater")
+	add(3, 3, "home")
+
+	get := func(qs string) historyResp {
+		t.Helper()
+		res, err := http.Get(srv.URL + "/api/history" + qs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var out historyResp
+		if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	names := func(r historyResp) string {
+		var n []string
+		for _, it := range r.Items {
+			n = append(n, it.Title)
+		}
+		slices.Sort(n)
+		return strings.Join(n, ",")
+	}
+	if got := names(get("?location=theater")); got != "Both,Cinema" {
+		t.Errorf("theater: %s", got)
+	}
+	if got := names(get("?location=home")); got != "Both,Sofa,Unsaid" {
+		t.Errorf("home: %s", got)
+	}
+	all := get("")
+	if got := names(all); got != "Both,Cinema,Sofa,Unsaid" {
+		t.Errorf("all: %s", got)
+	}
+	if l := all.Facets.Location; l["all"] != 4 || l["theater"] != 2 || l["home"] != 3 {
+		t.Errorf("facets: %v", l)
 	}
 }

@@ -122,6 +122,7 @@ export const tmdbImage = (path: string, size = "w500") =>
 export const listHistory = (q: HistoryQuery) => {
   const sp = new URLSearchParams({ sort: q.sort, scope: q.scope });
   if (q.desc) sp.set("desc", "1");
+  if (q.location) sp.set("location", q.location);
   if (q.q?.trim()) sp.set("q", q.q.trim());
   if (q.country) sp.set("country", q.country);
   if (q.runtime_bucket) sp.set("runtime_bucket", q.runtime_bucket);

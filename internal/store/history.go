@@ -206,6 +206,7 @@ type HistoryEntry struct {
 	Latest        model.WatchPlay // the latest viewing; ID 0 = it has no record yet
 	LastWatchedAt int64           // Latest.WatchedAt: unix seconds, 0 = unknown
 	Plays         int             // best known play count (local history vs Trakt)
+	TheaterPlays  int             // viewings recorded as in a theater; the rest count as home
 }
 
 // newHistoryEntry builds an entry from a film's records (latest first), or
@@ -214,6 +215,11 @@ func newHistoryEntry(plays []model.WatchPlay, fallback model.WatchPlay) HistoryE
 	e := HistoryEntry{Latest: fallback, Plays: 1}
 	if len(plays) > 0 {
 		e.Latest, e.Plays = plays[0], len(plays)
+	}
+	for i := range plays {
+		if plays[i].Location == model.LocationTheater {
+			e.TheaterPlays++
+		}
 	}
 	e.LastWatchedAt = e.Latest.WatchedAt
 	return e

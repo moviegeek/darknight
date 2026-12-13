@@ -171,6 +171,7 @@ POST   /history/trakt/{traktId}/watches       # add a viewing of a film that is 
 PUT    /history/trakt/{traktId}/watches/{wid}  # edit one
 POST   /history/watches            # add a viewing by {tmdb_id, title, year, ...}, any film
 GET    /theaters                   # theater names used so far
+                                   # /history also takes location=theater|home (home: any viewing not in a theater)
 
 POST   /trakt/connect              # start OAuth device flow -> {user_code, verification_url}
 GET    /trakt/status               # connection + last-sync state; polls a pending connect

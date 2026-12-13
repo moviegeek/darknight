@@ -414,6 +414,8 @@ export interface HistoryItem {
   watch_year: number; // calendar year of the latest viewing, 0 = unknown
   last_watch: WatchPlay; // the latest viewing
   plays: number;
+  in_theater: boolean; // any viewing in a theater
+  at_home: boolean; // any viewing not in a theater (home or not recorded)
   file_count: number;
   best_resolution: string;
   best_hdr: string;
@@ -423,11 +425,14 @@ export interface HistoryItem {
 
 export type HistorySort = "last_watched" | "title" | "year" | "vote_average" | "runtime" | "plays";
 export type HistoryScope = "all" | "library" | "missing";
+// where any of a film's viewings happened; "" = no filter
+export type HistoryLocation = "" | "theater" | "home";
 
 export interface HistoryQuery {
   sort: HistorySort;
   desc: boolean;
   scope: HistoryScope;
+  location?: HistoryLocation;
   q?: string;
   country?: string; // comma-separated ISO codes, any-of
   runtime_bucket?: string; // "0-1" | "1-2" | "2-3" | "3-inf"
@@ -438,6 +443,7 @@ export interface HistoryQuery {
 // Per-chip counts: how many films a chip would show given the other filters.
 export interface HistoryFacets {
   scope: Record<HistoryScope, number>;
+  location: Record<"all" | "theater" | "home", number>;
   country: Record<string, number>;
   runtime: Record<string, number>;
   watch_year: Record<string, number>;

@@ -41,6 +41,8 @@ type historyItem struct {
 	WatchYear     int             `json:"watch_year"`      // calendar year of the latest viewing, 0 = unknown
 	LastWatch     model.WatchPlay `json:"last_watch"`      // the latest viewing; id 0 = no record yet
 	Plays         int             `json:"plays"`
+	InTheater     bool            `json:"in_theater"` // any viewing in a theater
+	AtHome        bool            `json:"at_home"`    // any viewing not in a theater (home or not recorded)
 
 	// best-file badges, in-library films only
 	FileCount      int    `json:"file_count"`
@@ -59,6 +61,7 @@ type historyItem struct {
 type historyFilter struct {
 	needle    string   // lowercased title substring
 	scope     string   // all | library | missing
+	location  string   // "" | theater | home: any viewing there
 	countries []string // any-of
 	runtime   string   // runtime histogram band, same values as the library
 	watchYear int      // local calendar year of the last watch, 0 = any
@@ -68,6 +71,7 @@ type historyFilter struct {
 // history filter dimensions, for facet counting
 const (
 	hdScope = iota
+	hdLocation
 	hdCountry
 	hdRuntime
 	hdWatchYear
@@ -81,6 +85,10 @@ func (f *historyFilter) match(it *historyItem, skip int) bool {
 		return false
 	}
 	if skip != hdScope && ((f.scope == "library" && !it.InLibrary) || (f.scope == "missing" && it.InLibrary)) {
+		return false
+	}
+	if skip != hdLocation && ((f.location == model.LocationTheater && !it.InTheater) ||
+		(f.location == model.LocationHome && !it.AtHome)) {
 		return false
 	}
 	if skip != hdCountry && len(f.countries) > 0 && !slices.ContainsFunc(f.countries, func(c string) bool {
@@ -127,7 +135,8 @@ func itemCountries(it *historyItem) []string {
 }
 
 type historyFacets struct {
-	Scope     map[string]int `json:"scope"` // all | library | missing
+	Scope     map[string]int `json:"scope"`    // all | library | missing
+	Location  map[string]int `json:"location"` // all | theater | home
 	Country   map[string]int `json:"country"`
 	Runtime   map[string]int `json:"runtime"`
 	WatchYear map[string]int `json:"watch_year"`
@@ -150,6 +159,8 @@ type yearCount struct {
 //	desc           1 = descending; with no sort given, last_watched descending
 //	q              substring match over every title variant, case-insensitive
 //	scope          all (default) | library | missing
+//	location       theater: any viewing in a theater; home: any viewing
+//	               that was not (marked home, or no location recorded)
 //	country        comma-separated ISO codes, any-of
 //	runtime_bucket 0-1 | 1-2 | 2-3 | 3-inf (hours)
 //	watch_year     year of the last watch
@@ -170,6 +181,7 @@ func (a *API) listHistory(w http.ResponseWriter, r *http.Request) {
 	f := historyFilter{
 		needle:    strings.ToLower(strings.TrimSpace(q.Get("q"))),
 		scope:     q.Get("scope"),
+		location:  q.Get("location"),
 		countries: splitCSV(q.Get("country")),
 		runtime:   q.Get("runtime_bucket"),
 		watchYear: queryInt(r, "watch_year", 0),
@@ -182,7 +194,7 @@ func (a *API) listHistory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	facets := historyFacets{
-		Scope: map[string]int{}, Country: map[string]int{},
+		Scope: map[string]int{}, Location: map[string]int{}, Country: map[string]int{},
 		Runtime: map[string]int{}, WatchYear: map[string]int{},
 	}
 	countryTotals := map[string]int{}
@@ -203,6 +215,15 @@ func (a *API) listHistory(w http.ResponseWriter, r *http.Request) {
 				facets.Scope["library"]++
 			} else {
 				facets.Scope["missing"]++
+			}
+		}
+		if f.match(it, hdLocation) {
+			facets.Location["all"]++
+			if it.InTheater {
+				facets.Location[model.LocationTheater]++
+			}
+			if it.AtHome {
+				facets.Location[model.LocationHome]++
 			}
 		}
 		if f.match(it, hdCountry) {
@@ -262,6 +283,8 @@ func (a *API) historyItemFrom(r *http.Request, e *store.HistoryEntry) historyIte
 		WatchYear:     store.WatchYear(&e.Latest),
 		LastWatch:     e.Latest,
 		Plays:         e.Plays,
+		InTheater:     e.TheaterPlays > 0,
+		AtHome:        e.Plays > e.TheaterPlays,
 	}
 	if t := e.Trakt; t != nil {
 		it.TraktID = t.TraktID
